@@ -15,7 +15,7 @@ export function createServices(storage: DataStorage): Services {
     storage,
     entries: createEntryService({
       repository: storage.entries,
-      getMainCurrency: async () => (await storage.settings.get()).mainCurrency,
+      getSettings: () => storage.settings.get(),
       newId,
       now,
       today: localToday,
@@ -23,6 +23,7 @@ export function createServices(storage: DataStorage): Services {
     settings: createSettingsService({
       entries: storage.entries,
       settings: storage.settings,
+      update: storage.update,
       newId,
       now,
     }),

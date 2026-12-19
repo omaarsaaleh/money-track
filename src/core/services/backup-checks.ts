@@ -16,7 +16,13 @@ export function isSettings(value: unknown): value is Settings {
     isCurrency(value.mainCurrency) &&
     typeof value.monthStartDay === 'number' &&
     isValidStartDay(value.monthStartDay) &&
-    isListOf(value.categories, (item) => isNamedItem(item) && isEntryType(item.type)) &&
+    isListOf(
+      value.categories,
+      (item) =>
+        isNamedItem(item) &&
+        isEntryType(item.type) &&
+        (item.deletedAt === undefined || isTimestamp(item.deletedAt)),
+    ) &&
     isListOf(value.paymentMethods, isNamedItem) &&
     (value.lastExportAt === undefined || isTimestamp(value.lastExportAt)) &&
     isTimestamp(value.updatedAt)

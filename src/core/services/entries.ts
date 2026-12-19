@@ -1,6 +1,8 @@
+import { isActiveCategory } from '../domain/categories'
 import type { Entry } from '../domain/entry'
 import { isValidDate } from '../domain/month'
 import { isKnownCurrency, isValidAmount } from '../domain/money'
+import type { Settings } from '../domain/settings'
 import { timeAfter } from '../domain/timestamps'
 import type { EntryRepository } from '../storage/repository'
 
@@ -21,7 +23,7 @@ export type EntryInput = Pick<Entry, 'type' | 'amount'> &
 
 export type EntryServiceOptions = {
   repository: EntryRepository
-  getMainCurrency: () => Promise<string>
+  getSettings: () => Promise<Pick<Settings, 'mainCurrency' | 'categories'>>
   newId: () => string
   now: () => Date
   /** Today's local date, YYYY-MM-DD. */
@@ -41,7 +43,7 @@ export class InvalidEntryError extends Error {
 export type EntryService = ReturnType<typeof createEntryService>
 
 export function createEntryService(options: EntryServiceOptions) {
-  const { repository, getMainCurrency, newId, now, today } = options
+  const { repository, getSettings, newId, now, today } = options
 
   /** Changes the stored entry in one step, so an overlapping action is never undone. */
   async function change(id: string, edit: (entry: Entry, time: string) => Entry): Promise<Entry> {
@@ -54,7 +56,7 @@ export function createEntryService(options: EntryServiceOptions) {
 
   /** Checks the input and fills in the defaults. */
   async function toFields(input: EntryInput) {
-    const mainCurrency = await getMainCurrency()
+    const { mainCurrency, categories } = await getSettings()
     const currency = input.currency ?? mainCurrency
     const amountInMain = currency === mainCurrency ? input.amount : input.amountInMain
     const date = input.date ?? today()
@@ -78,7 +80,11 @@ export function createEntryService(options: EntryServiceOptions) {
       amountInMain,
       date,
       ...withoutBlanks({
-        categoryId: input.categoryId,
+        // A category deleted while the entry was being filled in is left out.
+        categoryId:
+          input.categoryId && isActiveCategory(categories, input.categoryId)
+            ? input.categoryId
+            : undefined,
         merchant: input.merchant,
         via: input.type === 'spending' ? input.via : undefined,
         paymentMethodId: input.paymentMethodId,

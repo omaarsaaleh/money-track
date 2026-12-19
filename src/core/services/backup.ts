@@ -1,3 +1,4 @@
+import { clearDeletedCategories } from '../domain/categories'
 import type { Entry } from '../domain/entry'
 import type { Settings } from '../domain/settings'
 import type { DataStorage, StoredChanges, StoredData } from '../storage/repository'
@@ -46,16 +47,28 @@ export async function importData(storage: DataStorage, text: string): Promise<Im
   return result
 }
 
-/** When both sides have an entry, the most recently updated one is kept. */
+/**
+ * When both sides have an entry, the most recently updated one is kept.
+ * No entry keeps a category that either side has deleted.
+ */
 function merge(stored: StoredData, backup: StoredData): StoredChanges {
   if (stored.entries.length > 0) checkSameCurrency(backup.settings, stored.settings)
 
+  const settings = mergeSettings(stored, backup.settings)
   const storedById = new Map(stored.entries.map((entry) => [entry.id, entry]))
-  const entries = backup.entries.filter(({ id, updatedAt }) => {
+  const incoming = backup.entries.filter(({ id, updatedAt }) => {
     const existing = storedById.get(id)
     return existing === undefined || updatedAt > existing.updatedAt
   })
-  return { entries, settings: mergeSettings(stored, backup.settings) }
+  const incomingIds = new Set(incoming.map(({ id }) => id))
+  const kept = stored.entries.filter(({ id }) => !incomingIds.has(id))
+  const cleared = clearDeletedCategories(kept, settings.categories).filter(
+    (entry, index) => entry !== kept[index],
+  )
+  return {
+    entries: [...clearDeletedCategories(incoming, settings.categories), ...cleared],
+    settings,
+  }
 }
 
 function compare(stored: StoredData, changes: StoredChanges): ImportResult {
@@ -81,7 +94,7 @@ function settingValues(settings: Settings): string {
   return JSON.stringify([
     mainCurrency,
     monthStartDay,
-    categories.map(({ id, type, name, hidden }) => [id, type, name, hidden]),
+    categories.map(({ id, type, name, hidden, deletedAt }) => [id, type, name, hidden, deletedAt]),
     paymentMethods.map(({ id, name, hidden }) => [id, name, hidden]),
   ])
 }
@@ -139,7 +152,13 @@ function mergeSettings({ entries, settings: stored }: StoredData, incoming: Sett
   return merged
 }
 
-function mergeItems<T extends { id: string }>(winner: T[], other: T[]): T[] {
+/** A delete on either side is kept, so a deleted item never comes back. */
+function mergeItems<T extends { id: string; deletedAt?: string }>(winner: T[], other: T[]): T[] {
+  const otherById = new Map(other.map((item) => [item.id, item]))
   const ids = new Set(winner.map(({ id }) => id))
-  return [...winner, ...other.filter(({ id }) => !ids.has(id))]
+  const kept = winner.map((item) => {
+    const deletedAt = item.deletedAt ?? otherById.get(item.id)?.deletedAt
+    return deletedAt === undefined ? item : { ...item, deletedAt }
+  })
+  return [...kept, ...other.filter(({ id }) => !ids.has(id))]
 }
