@@ -9,3 +9,6 @@
 node_modules/
 dist/
 coverage/
+
+# TypeScript build cache
+*.tsbuildinfo

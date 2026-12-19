@@ -1,4 +1,4 @@
-import type { Entry } from './entry'
+import { isVisible, without, type Entry } from './entry'
 import type { Category } from './settings'
 import { timeAfter } from './timestamps'
 
@@ -11,9 +11,17 @@ export function isActiveCategory(categories: Category[], id: string): boolean {
   return categories.some((category) => category.id === id && !isDeleted(category))
 }
 
+/** True when the entry uses a category that has been deleted. */
+export function usesDeletedCategory(entry: Entry, categories: Category[]): boolean {
+  return (
+    entry.categoryId !== undefined &&
+    categories.some((category) => category.id === entry.categoryId && isDeleted(category))
+  )
+}
+
 /** Visible entries that use the category. */
 export function countEntriesInCategory(entries: Entry[], id: string): number {
-  return entries.filter((entry) => entry.categoryId === id && entry.deletedAt === undefined).length
+  return entries.filter((entry) => entry.categoryId === id && isVisible(entry)).length
 }
 
 /**
@@ -23,7 +31,10 @@ export function countEntriesInCategory(entries: Entry[], id: string): number {
 export function clearCategory(entries: Entry[], id: string, now: Date): Entry[] {
   return entries
     .filter((entry) => entry.categoryId === id)
-    .map((entry) => ({ ...withoutCategory(entry), updatedAt: timeAfter(entry.updatedAt, now) }))
+    .map((entry) => ({
+      ...without(entry, 'categoryId'),
+      updatedAt: timeAfter(entry.updatedAt, now),
+    }))
 }
 
 /**
@@ -31,16 +42,7 @@ export function clearCategory(entries: Entry[], id: string, now: Date): Entry[] 
  * use one. `updatedAt` stays, because the result is the same on every device.
  */
 export function clearDeletedCategories(entries: Entry[], categories: Category[]): Entry[] {
-  const deleted = new Set(categories.filter(isDeleted).map(({ id }) => id))
   return entries.map((entry) =>
-    entry.categoryId !== undefined && deleted.has(entry.categoryId)
-      ? withoutCategory(entry)
-      : entry,
+    usesDeletedCategory(entry, categories) ? without(entry, 'categoryId') : entry,
   )
-}
-
-function withoutCategory(entry: Entry): Entry {
-  const copy = { ...entry }
-  delete copy.categoryId
-  return copy
 }

@@ -5,6 +5,7 @@ import {
   clearDeletedCategories,
   countEntriesInCategory,
   isActiveCategory,
+  usesDeletedCategory,
 } from './categories'
 import type { Category } from './settings'
 
@@ -21,6 +22,12 @@ describe('isActiveCategory', () => {
     expect(isActiveCategory([food, gone], 'gone')).toBe(false)
     expect(isActiveCategory([food], 'other')).toBe(false)
   })
+})
+
+it('knows when an entry uses a deleted category', () => {
+  expect(usesDeletedCategory(anEntry({ categoryId: 'gone' }), [food, gone])).toBe(true)
+  expect(usesDeletedCategory(anEntry({ categoryId: 'food' }), [food, gone])).toBe(false)
+  expect(usesDeletedCategory(anEntry(), [food, gone])).toBe(false)
 })
 
 it('counts only visible entries in the category', () => {

@@ -1,5 +1,5 @@
-import { clearDeletedCategories } from '../domain/categories'
-import type { Entry } from '../domain/entry'
+import { clearDeletedCategories, usesDeletedCategory } from '../domain/categories'
+import { isVisible } from '../domain/entry'
 import type { Settings } from '../domain/settings'
 import type { DataStorage, StoredChanges, StoredData } from '../storage/repository'
 import { areEntries, isRecord, isSettings } from './backup-checks'
@@ -61,12 +61,11 @@ function merge(stored: StoredData, backup: StoredData): StoredChanges {
     return existing === undefined || updatedAt > existing.updatedAt
   })
   const incomingIds = new Set(incoming.map(({ id }) => id))
-  const kept = stored.entries.filter(({ id }) => !incomingIds.has(id))
-  const cleared = clearDeletedCategories(kept, settings.categories).filter(
-    (entry, index) => entry !== kept[index],
+  const storedToClear = stored.entries.filter(
+    (entry) => !incomingIds.has(entry.id) && usesDeletedCategory(entry, settings.categories),
   )
   return {
-    entries: [...clearDeletedCategories(incoming, settings.categories), ...cleared],
+    entries: clearDeletedCategories([...incoming, ...storedToClear], settings.categories),
     settings,
   }
 }
@@ -82,10 +81,6 @@ function compare(stored: StoredData, changes: StoredChanges): ImportResult {
     removed: hidden.filter(({ id }) => visibleBefore.has(id)).length,
     settingsChanged: settingValues(stored.settings) !== settingValues(changes.settings),
   }
-}
-
-function isVisible(entry: Entry): boolean {
-  return entry.deletedAt === undefined
 }
 
 /** Everything the owner can set, as text to compare. Timestamps are left out. */

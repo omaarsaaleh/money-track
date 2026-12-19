@@ -73,14 +73,15 @@ export function createSettingsService(options: SettingsServiceOptions) {
    */
   async function deleteCategory(id: string): Promise<void> {
     await update((stored) => {
+      const { categories, updatedAt } = stored.settings
+      findCategory(categories, id)
       const time = now()
-      findCategory(stored.settings.categories, id)
-      const deletedAt = timeAfter(stored.settings.updatedAt, time)
+      const deletedAt = timeAfter(updatedAt, time)
       return {
         entries: clearCategory(stored.entries, id, time),
         settings: {
           ...stored.settings,
-          categories: stored.settings.categories.map((category) =>
+          categories: categories.map((category) =>
             category.id === id ? { ...category, deletedAt } : category,
           ),
           updatedAt: deletedAt,
@@ -147,10 +148,9 @@ function checkName(name: string, others: Item[]): string {
 }
 
 function findCategory(categories: Category[], id: string): Category {
-  return find(
-    categories.filter((category) => !isDeleted(category)),
-    id,
-  )
+  const category = find(categories, id)
+  if (isDeleted(category)) throw new InvalidSettingError('This item no longer exists')
+  return category
 }
 
 function find<T extends Item>(items: T[], id: string): T {

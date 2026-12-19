@@ -1,5 +1,5 @@
 import { isActiveCategory } from '../domain/categories'
-import type { Entry } from '../domain/entry'
+import { without, type Entry } from '../domain/entry'
 import { isValidDate } from '../domain/month'
 import { isKnownCurrency, isValidAmount } from '../domain/money'
 import type { Settings } from '../domain/settings'
@@ -156,12 +156,6 @@ export function createEntryService(options: EntryServiceOptions) {
 function assertFound(id: string, entry: Entry | undefined): Entry {
   if (!entry) throw new Error(`Entry ${id} was not found`)
   return entry
-}
-
-function without(entry: Entry, field: 'deletedAt' | 'refundedAt'): Entry {
-  const copy = { ...entry }
-  delete copy[field]
-  return copy
 }
 
 /** Trims text and drops fields that are empty. */

@@ -8,6 +8,9 @@ import { useServices } from './services'
 /** A category ready to show. `id` is null for "Uncategorized". */
 export type CategoryView = { id: string | null; name: string; color: string; hidden: boolean }
 
+/** A category from settings, so it always has an ID. */
+export type SavedCategoryView = CategoryView & { id: string }
+
 const CHART_COLORS = 8
 const UNCATEGORIZED: CategoryView = {
   id: null,
@@ -25,8 +28,14 @@ export function useSettingsActions(): SettingsService {
   return useServices().settings
 }
 
+/** Categories to pick from. */
 export function useCategories(type: EntryType): CategoryView[] {
-  return categoryViews(useData().settings, type).filter(({ hidden }) => !hidden)
+  return useCategoryList(type).filter(({ hidden }) => !hidden)
+}
+
+/** Every category that is not deleted, hidden ones too. */
+export function useCategoryList(type: EntryType): SavedCategoryView[] {
+  return categoryViews(useData().settings, type)
 }
 
 export function useCategoryLookup(): (id?: string | null) => CategoryView {
@@ -37,7 +46,7 @@ export function useCategoryLookup(): (id?: string | null) => CategoryView {
       view,
     ]),
   )
-  return (id) => views.get(id ?? null) ?? UNCATEGORIZED
+  return (id) => (id ? views.get(id) : undefined) ?? UNCATEGORIZED
 }
 
 /** How many visible entries use each category. */
@@ -59,19 +68,13 @@ export function usePaymentMethodLookup(): (id?: string | null) => string | undef
  * Colors follow the position in settings, so hiding, deleting or filtering never repaints
  * the rest. Deleted categories are left out, so their entries show as "Uncategorized".
  */
-function categoryViews(settings: Settings, type: EntryType): CategoryView[] {
+function categoryViews(settings: Settings, type: EntryType): SavedCategoryView[] {
   return settings.categories
     .filter((category) => category.type === type)
-    .flatMap((category, index) =>
-      isDeleted(category)
-        ? []
-        : [
-            {
-              id: category.id,
-              name: category.name,
-              hidden: category.hidden,
-              color: index < CHART_COLORS ? `var(--chart-${index + 1})` : 'var(--chart-other)',
-            },
-          ],
-    )
+    .map((category, index) => ({
+      category,
+      color: index < CHART_COLORS ? `var(--chart-${index + 1})` : 'var(--chart-other)',
+    }))
+    .filter(({ category }) => !isDeleted(category))
+    .map(({ category: { id, name, hidden }, color }) => ({ id, name, hidden, color }))
 }
