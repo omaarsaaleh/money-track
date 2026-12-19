@@ -13,8 +13,7 @@ export function isActiveCategory(categories: Category[], id: string): boolean {
 
 /** Visible entries that use the category. */
 export function countEntriesInCategory(entries: Entry[], id: string): number {
-  return entries.filter((entry) => entry.categoryId === id && entry.deletedAt === undefined)
-    .length
+  return entries.filter((entry) => entry.categoryId === id && entry.deletedAt === undefined).length
 }
 
 /**

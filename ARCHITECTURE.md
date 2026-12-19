@@ -90,7 +90,7 @@ type Entry = {
 - **Timestamps** (`createdAt`, `updatedAt`, `refundedAt`, `deletedAt`) are UTC.
 - **Totals use `amountInMain`** and skip deleted and refunded entries.
 - **The main currency is locked once any entry exists.** Otherwise `amountInMain` in old entries would be wrong.
-- **Deleting sets `deletedAt`.** Records are not erased.
+- **Deleting sets `deletedAt`.** Records are not erased. This includes categories in settings, so an import cannot bring a deleted one back. Deleting a category clears it from its entries in the same step, and an import clears it from any entry that still uses it.
 - **IDs are UUIDs** created on the device.
 - **Changes happen in one step.** Storage reads and writes a record together through `update`, so two quick actions never undo each other.
 - **`updatedAt` always moves forward**, even if the phone's clock moves back.

@@ -1,16 +1,23 @@
 import type { EntryType } from '../../../core/domain/entry'
-import { useCategoryLookup, useSettings, useSettingsActions } from '../../hooks'
+import {
+  formatEntryCount,
+  useCategoryEntryCount,
+  useCategoryLookup,
+  useSettings,
+  useSettingsActions,
+} from '../../hooks'
 import { Card } from '../../ui'
 import { NamedItems } from './NamedItems'
 
 export function ListsCard() {
   const { categories, paymentMethods } = useSettings()
   const categoryFor = useCategoryLookup()
+  const entryCountFor = useCategoryEntryCount()
   const actions = useSettingsActions()
 
   const categoriesOf = (type: EntryType) =>
     categories
-      .filter((category) => category.type === type)
+      .filter((category) => category.type === type && !category.deletedAt)
       .map(({ id, name, hidden }) => ({ id, name, hidden, color: categoryFor(id).color }))
 
   return (
@@ -24,6 +31,13 @@ export function ListsCard() {
               items={categoriesOf(type)}
               onAdd={(name) => actions.addCategory(type, name)}
               onEdit={actions.updateCategory}
+              onDelete={actions.deleteCategory}
+              describeDelete={(id) => {
+                const count = entryCountFor(id)
+                return count === 0
+                  ? 'No entries use it.'
+                  : `${formatEntryCount(count)} will become Uncategorized.`
+              }}
             />
           </li>
         ))}

@@ -1,3 +1,4 @@
+import { countEntriesInCategory, isDeleted } from '../../core/domain/categories'
 import type { EntryType } from '../../core/domain/entry'
 import type { PaymentMethod, Settings } from '../../core/domain/settings'
 import type { SettingsService } from '../../core/services/settings'
@@ -39,6 +40,12 @@ export function useCategoryLookup(): (id?: string | null) => CategoryView {
   return (id) => views.get(id ?? null) ?? UNCATEGORIZED
 }
 
+/** How many visible entries use each category. */
+export function useCategoryEntryCount(): (id: string) => number {
+  const { entries } = useData()
+  return (id) => countEntriesInCategory(entries, id)
+}
+
 export function usePaymentMethods(): PaymentMethod[] {
   return useData().settings.paymentMethods.filter(({ hidden }) => !hidden)
 }
@@ -48,14 +55,23 @@ export function usePaymentMethodLookup(): (id?: string | null) => string | undef
   return (id) => paymentMethods.find((method) => method.id === id)?.name
 }
 
-/** Colors follow the position in settings, so hiding or filtering never repaints the rest. */
+/**
+ * Colors follow the position in settings, so hiding, deleting or filtering never repaints
+ * the rest. Deleted categories are left out, so their entries show as "Uncategorized".
+ */
 function categoryViews(settings: Settings, type: EntryType): CategoryView[] {
   return settings.categories
     .filter((category) => category.type === type)
-    .map(({ id, name, hidden }, index) => ({
-      id,
-      name,
-      hidden,
-      color: index < CHART_COLORS ? `var(--chart-${index + 1})` : 'var(--chart-other)',
-    }))
+    .flatMap((category, index) =>
+      isDeleted(category)
+        ? []
+        : [
+            {
+              id: category.id,
+              name: category.name,
+              hidden: category.hidden,
+              color: index < CHART_COLORS ? `var(--chart-${index + 1})` : 'var(--chart-other)',
+            },
+          ],
+    )
 }

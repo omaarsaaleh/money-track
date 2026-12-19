@@ -14,6 +14,7 @@ export { useMonthAround, useMonths, useMonthSeries, useOverview } from './overvi
 export type { MonthInSeries } from './overview'
 export {
   useCategories,
+  useCategoryEntryCount,
   useCategoryLookup,
   usePaymentMethodLookup,
   usePaymentMethods,
