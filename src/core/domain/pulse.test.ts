@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { anEntry } from '../testing'
-import { dailySpending, daysSoFar, highestSpending, peakHeight } from './pulse'
+import { dailySpending, daysSoFar, highestSpending, peakHeight, spendingChange } from './pulse'
 
 const december = { start: '2026-12-01', end: '2026-12-31' }
 
@@ -67,4 +67,25 @@ it('turns amounts into peaks between 0 and 1', () => {
   expect(peakHeight(100, 100)).toBe(1)
   expect(peakHeight(200, 100)).toBe(1)
   expect(peakHeight(0, 0)).toBe(0)
+})
+
+describe('spendingChange', () => {
+  const entries = [
+    anEntry({ id: 'a', amount: 100 }),
+    anEntry({ id: 'b', amount: 40 }),
+    anEntry({ id: 'c', type: 'income', amount: 500 }),
+    anEntry({ id: 'd', amount: 70, refundedAt: '2026-12-19T10:00:00.000Z' }),
+  ]
+
+  it('adds a new entry to the spending', () => {
+    expect(spendingChange(entries, undefined, 25)).toEqual({ before: 140, after: 165 })
+  })
+
+  it('replaces the entry being edited', () => {
+    expect(spendingChange(entries, 'a', 60)).toEqual({ before: 140, after: 100 })
+  })
+
+  it('stays the same when nothing is typed', () => {
+    expect(spendingChange(entries, undefined, 0)).toEqual({ before: 140, after: 140 })
+  })
 })

@@ -99,6 +99,12 @@ it('finds a day in its month, without the entry being edited', async () => {
   expect(current.days[1]).toBe(40)
 })
 
+it('totals the month, with the typed amount in place of the edited entry', async () => {
+  const entries = [spending('a', '2026-12-02', 100), spending('c', '2026-11-30', 999)]
+  const { current } = await render(() => useMonthAround('2026-12-02', 'a', 60), { entries })
+  expect(current.spent).toEqual({ before: 100, after: 60 })
+})
+
 describe('useFilters', () => {
   it('reads filters from the address', async () => {
     const { current } = await render(() => useFilters(), {
