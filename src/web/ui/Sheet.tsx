@@ -176,7 +176,8 @@ const SheetContent = memo(
         </header>
         <div
           className={cx(
-            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2',
+            // Not `flex-1`: Safari on iPhone then ignores the content and shrinks this to nothing.
+            'min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pt-2',
             footer ? 'pb-4' : 'pb-[calc(env(safe-area-inset-bottom)+--spacing(4))]',
           )}
         >
