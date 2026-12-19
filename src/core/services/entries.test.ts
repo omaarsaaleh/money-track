@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '../domain/settings'
 import { createMemoryStorage } from '../storage/memory'
 import type { EntryRepository } from '../storage/repository'
 import { createEntryService, type EntryService } from './entries'
@@ -13,7 +14,13 @@ beforeEach(() => {
   repository = createMemoryStorage().entries
   service = createEntryService({
     repository,
-    getMainCurrency: async () => 'EGP',
+    getSettings: async () => ({
+      ...DEFAULT_SETTINGS,
+      categories: [
+        ...DEFAULT_SETTINGS.categories,
+        { id: 'gone', type: 'spending', name: 'Gone', hidden: false, deletedAt: clock },
+      ],
+    }),
     newId: () => `id-${++count}`,
     now: () => new Date(clock),
     today: () => clock.slice(0, 10),
@@ -21,6 +28,15 @@ beforeEach(() => {
 })
 
 describe('addEntry', () => {
+  it('leaves out a deleted or unknown category', async () => {
+    const gone = await service.addEntry({ type: 'spending', amount: 100, categoryId: 'gone' })
+    const unknown = await service.addEntry({ type: 'spending', amount: 100, categoryId: 'x' })
+    const food = await service.addEntry({ type: 'spending', amount: 100, categoryId: 'food' })
+    expect(gone.categoryId).toBeUndefined()
+    expect(unknown.categoryId).toBeUndefined()
+    expect(food.categoryId).toBe('food')
+  })
+
   it('needs only a type and an amount', async () => {
     const entry = await service.addEntry({ type: 'spending', amount: 12550 })
     expect(entry).toEqual({

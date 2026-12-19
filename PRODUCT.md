@@ -85,7 +85,7 @@ Examples:
 **Settings**
 - Main currency. Defaults to EGP, and is locked after the first entry.
 - The day the month starts. Defaults to the 1st.
-- Categories, separate for spending and income: add, rename or hide.
+- Categories, separate for spending and income: add, rename, hide or delete. Deleting asks first, and its entries become "Uncategorized".
 - Payment methods: edit the list.
 
 **Backup**
@@ -123,6 +123,7 @@ Examples:
 - **Other currencies:** enter the original amount plus its cost in the main currency, so totals add up without exchange rates.
 - **Main currency:** locked once any entry exists, even a deleted one.
 - **Refunds:** full refunds only.
+- **Deleting a category:** cannot be undone, and an older backup does not bring it back. Hiding is the way to keep it on old entries.
 - **Appearance:** follows the phone's light or dark setting.
 
 ## Brand Commitments

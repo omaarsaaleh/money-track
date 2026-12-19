@@ -1,21 +1,23 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../domain/settings'
 import { createMemoryStorage } from '../storage/memory'
-import type { EntryRepository, SettingsRepository } from '../storage/repository'
+import type { DataStorage, EntryRepository, SettingsRepository } from '../storage/repository'
 import { anEntry } from '../testing'
 import { createSettingsService, InvalidSettingError, type SettingsService } from './settings'
 
 const now = '2026-12-19T10:00:00.000Z'
 let entries: EntryRepository
 let settings: SettingsRepository
+let update: DataStorage['update']
 let service: SettingsService
 
 beforeEach(() => {
   let count = 0
-  ;({ entries, settings } = createMemoryStorage())
+  ;({ entries, settings, update } = createMemoryStorage())
   service = createSettingsService({
     entries,
     settings,
+    update,
     newId: () => `id-${++count}`,
     now: () => new Date(now),
   })
@@ -120,6 +122,37 @@ describe('categories', () => {
       () => service.updateCategory('missing', { hidden: true }),
       'no longer exists',
     )
+  })
+})
+
+describe('deleting a category', () => {
+  it('marks it deleted and leaves its entries uncategorized', async () => {
+    await entries.save([
+      anEntry({ id: 'a', categoryId: 'food', updatedAt: '2026-12-01T00:00:00.000Z' }),
+      anEntry({ id: 'b', categoryId: 'food', deletedAt: '2026-12-19T09:00:00.000Z' }),
+      anEntry({ id: 'c', categoryId: 'transport' }),
+    ])
+    await service.deleteCategory('food')
+
+    const stored = await settings.get()
+    expect(stored.categories.find(({ id }) => id === 'food')).toMatchObject({ deletedAt: now })
+    expect(stored.updatedAt).toBe(now)
+    const after = await entries.list()
+    expect(after.map(({ id, categoryId }) => [id, categoryId])).toEqual([
+      ['a', undefined],
+      ['b', undefined],
+      ['c', 'transport'],
+    ])
+    expect(after.find(({ id }) => id === 'a')?.updatedAt).toBe(now)
+  })
+
+  it('frees the name, and cannot be edited or deleted again', async () => {
+    await service.deleteCategory('food')
+    await service.addCategory('spending', 'Food')
+    expect(await categoriesNamed('Food')).toHaveLength(2)
+
+    await expectRejected(() => service.updateCategory('food', { hidden: true }), 'no longer exists')
+    await expectRejected(() => service.deleteCategory('food'), 'no longer exists')
   })
 })
 

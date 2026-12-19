@@ -11,11 +11,15 @@ const VISIBILITY: { value: 'shown' | 'hidden'; label: string }[] = [
 type ItemFormProps = {
   /** Leave out to add a new one. */
   item: NamedItem | undefined
+  /** One item, as used in labels. For example "spending category". */
+  kind: string
   onSave: (name: string, hidden: boolean) => Promise<void>
   onSaved: () => void
+  /** Leave out when the item cannot be deleted. */
+  onAskDelete?: (() => void) | undefined
 }
 
-export function ItemForm({ item, onSave, onSaved }: ItemFormProps) {
+export function ItemForm({ item, kind, onSave, onSaved, onAskDelete }: ItemFormProps) {
   const { save, error } = useSave()
   const [name, setName] = useState(item?.name ?? '')
   const [hidden, setHidden] = useState(item?.hidden ?? false)
@@ -60,6 +64,11 @@ export function ItemForm({ item, onSave, onSaved }: ItemFormProps) {
       <Button type="submit" full>
         Save
       </Button>
+      {onAskDelete ? (
+        <Button variant="danger" full onClick={onAskDelete}>
+          Delete {kind}
+        </Button>
+      ) : null}
     </form>
   )
 }

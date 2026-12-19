@@ -103,6 +103,41 @@ describe('categories', () => {
   })
 })
 
+describe('deleting a category', () => {
+  it('asks first, then leaves its entries uncategorized', async () => {
+    const storage = await renderSettings([
+      sampleEntry({ id: 'a', categoryId: 'food' }),
+      sampleEntry({ id: 'b', categoryId: 'food' }),
+    ])
+    await click(/^Spending categories/)
+    await click('Food')
+    await click('Delete spending category')
+    expect(screen.getByText(/2 entries will become Uncategorized/)).toBeTruthy()
+
+    await click('Keep it')
+    await click('Delete spending category')
+    await click('Delete')
+
+    await waitFor(async () =>
+      expect((await storage.entries.list()).map(({ categoryId }) => categoryId)).toEqual([
+        undefined,
+        undefined,
+      ]),
+    )
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Food' })).toBeNull())
+    expect(
+      (await storage.settings.get()).categories.find(({ id }) => id === 'food')?.deletedAt,
+    ).toBeTruthy()
+  })
+
+  it('is not offered for payment methods', async () => {
+    await renderSettings()
+    await click(/^Payment methods/)
+    await click('Cash')
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull()
+  })
+})
+
 it('adds and hides payment methods', async () => {
   const storage = await renderSettings()
   await click(/^Payment methods/)

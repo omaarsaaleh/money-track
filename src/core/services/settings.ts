@@ -1,14 +1,17 @@
+import { clearCategory, isDeleted } from '../domain/categories'
 import type { EntryType } from '../domain/entry'
 import { isKnownCurrency } from '../domain/money'
 import { isValidStartDay } from '../domain/month'
 import { isSameName } from '../domain/names'
 import type { Category, PaymentMethod, Settings } from '../domain/settings'
 import { timeAfter } from '../domain/timestamps'
-import type { EntryRepository, SettingsRepository } from '../storage/repository'
+import type { DataStorage, EntryRepository, SettingsRepository } from '../storage/repository'
 
 export type SettingsServiceOptions = {
   entries: EntryRepository
   settings: SettingsRepository
+  /** Changes entries and settings together. */
+  update: DataStorage['update']
   newId: () => string
   now: () => Date
 }
@@ -20,7 +23,7 @@ export class InvalidSettingError extends Error {
 export type SettingsService = ReturnType<typeof createSettingsService>
 
 export function createSettingsService(options: SettingsServiceOptions) {
-  const { entries, settings, newId, now } = options
+  const { entries, settings, update, newId, now } = options
 
   /** Changes the stored settings in one step, so an overlapping change is never undone. */
   async function change(update: (stored: Settings) => Partial<Settings>): Promise<void> {
@@ -59,8 +62,31 @@ export function createSettingsService(options: SettingsServiceOptions) {
 
   async function updateCategory(id: string, changes: ItemChanges): Promise<void> {
     await change(({ categories }) => {
-      const { type } = find(categories, id)
+      const { type } = findCategory(categories, id)
       return { categories: edit(categories, id, changes, ofType(categories, type)) }
+    })
+  }
+
+  /**
+   * Deletes the category and leaves the entries that used it uncategorized, in one step.
+   * It stays in settings as deleted, so an older backup cannot bring it back.
+   */
+  async function deleteCategory(id: string): Promise<void> {
+    await update((stored) => {
+      const { categories, updatedAt } = stored.settings
+      findCategory(categories, id)
+      const time = now()
+      const deletedAt = timeAfter(updatedAt, time)
+      return {
+        entries: clearCategory(stored.entries, id, time),
+        settings: {
+          ...stored.settings,
+          categories: categories.map((category) =>
+            category.id === id ? { ...category, deletedAt } : category,
+          ),
+          updatedAt: deletedAt,
+        },
+      }
     })
   }
 
@@ -93,6 +119,7 @@ export function createSettingsService(options: SettingsServiceOptions) {
     setMonthStartDay,
     addCategory,
     updateCategory,
+    deleteCategory,
     addPaymentMethod,
     updatePaymentMethod,
     markExported,
@@ -102,8 +129,9 @@ export function createSettingsService(options: SettingsServiceOptions) {
 type Item = Category | PaymentMethod
 type ItemChanges = Partial<Pick<Item, 'name' | 'hidden'>>
 
+/** Deleted ones are left out, so their names can be used again. */
 function ofType(categories: Category[], type: EntryType): Category[] {
-  return categories.filter((category) => category.type === type)
+  return categories.filter((category) => category.type === type && !isDeleted(category))
 }
 
 /** Returns the trimmed name, or throws when it is blank or taken. */
@@ -117,6 +145,12 @@ function checkName(name: string, others: Item[]): string {
     )
   }
   return trimmed
+}
+
+function findCategory(categories: Category[], id: string): Category {
+  const category = find(categories, id)
+  if (isDeleted(category)) throw new InvalidSettingError('This item no longer exists')
+  return category
 }
 
 function find<T extends Item>(items: T[], id: string): T {

@@ -1,30 +1,35 @@
 import type { EntryType } from '../../../core/domain/entry'
-import { useCategoryLookup, useSettings, useSettingsActions } from '../../hooks'
+import {
+  formatEntryCount,
+  useCategoryEntryCount,
+  useCategoryList,
+  useSettings,
+  useSettingsActions,
+} from '../../hooks'
 import { Card } from '../../ui'
-import { NamedItems } from './NamedItems'
+import { NamedItems, type Deletion } from './NamedItems'
 
 export function ListsCard() {
-  const { categories, paymentMethods } = useSettings()
-  const categoryFor = useCategoryLookup()
+  const { paymentMethods } = useSettings()
+  const entryCountFor = useCategoryEntryCount()
   const actions = useSettingsActions()
 
-  const categoriesOf = (type: EntryType) =>
-    categories
-      .filter((category) => category.type === type)
-      .map(({ id, name, hidden }) => ({ id, name, hidden, color: categoryFor(id).color }))
+  const deletion: Deletion = {
+    onDelete: actions.deleteCategory,
+    describe: (id) => {
+      const count = entryCountFor(id)
+      return count === 0
+        ? 'No entries use it.'
+        : `${formatEntryCount(count)} will become Uncategorized.`
+    },
+  }
 
   return (
     <Card title="Categories and payment methods">
       <ul>
         {(['spending', 'income'] as const).map((type) => (
           <li key={type}>
-            <NamedItems
-              title={type === 'spending' ? 'Spending categories' : 'Income categories'}
-              kind={`${type} category`}
-              items={categoriesOf(type)}
-              onAdd={(name) => actions.addCategory(type, name)}
-              onEdit={actions.updateCategory}
-            />
+            <CategoryItems type={type} deletion={deletion} />
           </li>
         ))}
         <li>
@@ -38,5 +43,19 @@ export function ListsCard() {
         </li>
       </ul>
     </Card>
+  )
+}
+
+function CategoryItems({ type, deletion }: { type: EntryType; deletion: Deletion }) {
+  const { addCategory, updateCategory } = useSettingsActions()
+  return (
+    <NamedItems
+      title={type === 'spending' ? 'Spending categories' : 'Income categories'}
+      kind={`${type} category`}
+      items={useCategoryList(type)}
+      onAdd={(name) => addCategory(type, name)}
+      onEdit={updateCategory}
+      deletion={deletion}
+    />
   )
 }

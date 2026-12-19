@@ -1,7 +1,16 @@
 import type { EntryType } from './entry'
 
-/** Hidden items stay in settings, because old entries may still use them. */
-export type Category = { id: string; type: EntryType; name: string; hidden: boolean }
+/**
+ * Hidden items stay in settings, because old entries may still use them.
+ * A deleted category is kept with `deletedAt`, so a backup cannot bring it back.
+ */
+export type Category = {
+  id: string
+  type: EntryType
+  name: string
+  hidden: boolean
+  deletedAt?: string
+}
 
 export type PaymentMethod = { id: string; name: string; hidden: boolean }
 

@@ -206,6 +206,53 @@ describe('settings in a backup', () => {
   })
 })
 
+describe('deleted categories in a backup', () => {
+  const food = aCategory('food', 'Food')
+  const deletedFood = { ...food, deletedAt: newer }
+
+  it('stay deleted when an older file still has them', async () => {
+    const storage = aStorage(
+      [anEntry()],
+      someSettings({ categories: [deletedFood], updatedAt: newer }),
+    )
+    const file = aBackup(
+      [anEntry({ id: 'old', categoryId: 'food', updatedAt: older })],
+      someSettings({ categories: [food], updatedAt: older }),
+    )
+    await importData(storage, file)
+    expect((await storage.settings.get()).categories).toEqual([deletedFood])
+    expect(await storage.entries.get('old')).not.toHaveProperty('categoryId')
+  })
+
+  it('stay deleted when the newer settings have not seen the delete', async () => {
+    const storage = aStorage(
+      [anEntry()],
+      someSettings({ categories: [deletedFood], updatedAt: older }),
+    )
+    await importData(storage, aBackup([], someSettings({ categories: [food], updatedAt: newer })))
+    expect((await storage.settings.get()).categories).toEqual([deletedFood])
+  })
+
+  it('clear entries on the device when the file deleted the category', async () => {
+    const storage = aStorage(
+      [anEntry({ id: 'a', categoryId: 'food' }), anEntry({ id: 'b', categoryId: 'other' })],
+      someSettings({ categories: [food], updatedAt: older }),
+    )
+    const result = await importData(
+      storage,
+      aBackup([], someSettings({ categories: [deletedFood], updatedAt: newer })),
+    )
+    expect(await storage.entries.get('a')).toEqual(anEntry({ id: 'a' }))
+    expect((await storage.entries.get('b'))?.categoryId).toBe('other')
+    expect(result).toMatchObject({ updated: 1, settingsChanged: true })
+  })
+
+  it('reject a deleted marker that is not a timestamp', async () => {
+    const text = aBackup([], someSettings({ categories: [{ ...food, deletedAt: 'yesterday' }] }))
+    await expect(importData(aStorage(), text)).rejects.toThrow(InvalidBackupError)
+  })
+})
+
 describe('main currency of a backup', () => {
   const inDollars = someSettings({ mainCurrency: 'USD', updatedAt: older })
   const dollarEntry = anEntry({ id: 'usd', currency: 'USD' })

@@ -21,6 +21,18 @@ export type Entry = {
   deletedAt?: string
 }
 
+/** Not deleted. Refunded entries are visible. */
+export function isVisible(entry: Entry): boolean {
+  return entry.deletedAt === undefined
+}
+
+/** A copy of the entry without one optional field. */
+export function without(entry: Entry, field: 'deletedAt' | 'refundedAt' | 'categoryId'): Entry {
+  const copy = { ...entry }
+  delete copy[field]
+  return copy
+}
+
 export function countsTowardTotals(entry: Entry): boolean {
   return entry.deletedAt === undefined && entry.refundedAt === undefined
 }
