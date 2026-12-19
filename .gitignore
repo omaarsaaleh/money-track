@@ -1,0 +1,11 @@
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Impeccable local state
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/

@@ -1,0 +1,5 @@
+.claude/
+.impeccable/
+.github/workflows/claude*.yml
+*.md
+package-lock.json
