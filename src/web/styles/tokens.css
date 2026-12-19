@@ -1,0 +1,160 @@
+@import 'tailwindcss';
+
+/* Every color, size and timing in the app comes from this file. */
+
+@font-face {
+  font-family: Geologica;
+  src: url('./fonts/geologica.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --page: #f7f7f8;
+  --surface: #ffffff;
+  --sunken: #ebebee;
+  --line: #d9d9de;
+  --ink: #0a0a0b;
+  --muted: #5c5c64;
+  --accent: #0a0a0b;
+  --accent-pressed: #34343a;
+  --on-accent: #ffffff;
+  --accent-ink: #b93a0b;
+  --pulse: #e5450c;
+  --income: #0b7a4b;
+  --danger: #c02626;
+  --danger-soft: #fbe4e4;
+  --overlay: rgb(10 10 11 / 0.45);
+  --raised: 0 8px 24px rgb(10 10 11 / 0.18);
+
+  /* A fixed order that stays readable with color blindness. Do not reorder. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+  --chart-other: #8a93a3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #060607;
+    --surface: #131315;
+    --sunken: #222226;
+    --line: #303036;
+    --ink: #f3f2ee;
+    --muted: #a6a5a0;
+    --accent: #f3f2ee;
+    --accent-pressed: #cfcec9;
+    --on-accent: #060607;
+    --accent-ink: #ff8159;
+    --pulse: #ff6a3d;
+    --income: #6fe0a0;
+    --danger: #ff8a8a;
+    --danger-soft: #3a1c1f;
+    --overlay: rgb(0 0 0 / 0.65);
+    --raised: 0 8px 24px rgb(0 0 0 / 0.6);
+
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+    --chart-6: #0aac23;
+    --chart-7: #9887ef;
+    --chart-8: #eb6263;
+    --chart-other: #7d8696;
+  }
+}
+
+/* Only these names exist as Tailwind classes: bg-surface, text-muted, rounded-card. */
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-on-accent: var(--on-accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-pulse: var(--pulse);
+  --color-income: var(--income);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-overlay: var(--overlay);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-sans: Geologica, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --text-*: initial;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.375rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.625rem;
+  --text-screen: 1.75rem;
+  --text-screen--line-height: 2.125rem;
+  --text-display: 2.5rem;
+  --text-display--line-height: 2.75rem;
+  --text-hero: 3rem;
+  --text-hero--line-height: 3.25rem;
+
+  --radius-*: initial;
+  --radius-control: 0.25rem;
+  --radius-sheet: 0.5rem;
+
+  --shadow-*: initial;
+  --shadow-raised: var(--raised);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-page font-sans text-body text-ink antialiased;
+    font-weight: 350;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: var(--pulse);
+    color: var(--page);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--pulse);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

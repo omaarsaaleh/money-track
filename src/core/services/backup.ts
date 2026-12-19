@@ -1,87 +1,145 @@
 import type { Entry } from '../domain/entry'
-import { isValidDate } from '../domain/month'
-import type { EntryRepository } from '../storage/repository'
+import type { Settings } from '../domain/settings'
+import type { DataStorage, StoredChanges, StoredData } from '../storage/repository'
+import { areEntries, isRecord, isSettings } from './backup-checks'
 
 const VERSION = 1
 
-export type Backup = { version: typeof VERSION; exportedAt: string; entries: Entry[] }
+export type Backup = StoredData & { version: typeof VERSION; exportedAt: string }
 
 export class InvalidBackupError extends Error {
   override name = 'InvalidBackupError'
 }
 
-export async function exportData(repository: EntryRepository, now: Date): Promise<string> {
-  const entries = await repository.list()
-  const backup: Backup = { version: VERSION, exportedAt: now.toISOString(), entries }
+export async function exportData(
+  storage: Pick<DataStorage, 'entries' | 'settings'>,
+  now: Date,
+): Promise<string> {
+  const backup: Backup = {
+    version: VERSION,
+    exportedAt: now.toISOString(),
+    entries: await storage.entries.list(),
+    settings: await storage.settings.get(),
+  }
   return JSON.stringify(backup, null, 2)
 }
 
-/**
- * Merges a backup into the stored entries and returns how many were written.
- * When both sides have an entry, the most recently updated one is kept.
- * An invalid file changes nothing.
- */
-export async function importData(repository: EntryRepository, text: string): Promise<number> {
-  const incoming = parseBackup(text)
-  const stored = new Map((await repository.list()).map((entry) => [entry.id, entry]))
-  const changed = incoming.filter((entry) => {
-    const existing = stored.get(entry.id)
-    return existing === undefined || entry.updatedAt > existing.updatedAt
-  })
-  await repository.save(changed)
-  return changed.length
+/** What an import changed, counting entries the way the owner sees them. */
+export type ImportResult = {
+  /** Entries that were not visible before, and are now. */
+  added: number
+  updated: number
+  /** Entries that were visible before, and were deleted more recently in the file. */
+  removed: number
+  settingsChanged: boolean
 }
 
-function parseBackup(text: string): Entry[] {
-  let data: unknown
-  try {
-    data = JSON.parse(text)
-  } catch {
-    throw new InvalidBackupError('This file is not a money-track backup')
+/** Merges a backup into the stored data. An invalid file changes nothing. */
+export async function importData(storage: DataStorage, text: string): Promise<ImportResult> {
+  const backup = parseBackup(text)
+  let result: ImportResult = { added: 0, updated: 0, removed: 0, settingsChanged: false }
+  await storage.update((stored) => {
+    const changes = merge(stored, backup)
+    result = compare(stored, changes)
+    return changes
+  })
+  return result
+}
+
+/** When both sides have an entry, the most recently updated one is kept. */
+function merge(stored: StoredData, backup: StoredData): StoredChanges {
+  if (stored.entries.length > 0) checkSameCurrency(backup.settings, stored.settings)
+
+  const storedById = new Map(stored.entries.map((entry) => [entry.id, entry]))
+  const entries = backup.entries.filter(({ id, updatedAt }) => {
+    const existing = storedById.get(id)
+    return existing === undefined || updatedAt > existing.updatedAt
+  })
+  return { entries, settings: mergeSettings(stored, backup.settings) }
+}
+
+function compare(stored: StoredData, changes: StoredChanges): ImportResult {
+  const visibleBefore = new Set(stored.entries.filter(isVisible).map(({ id }) => id))
+  const visible = changes.entries.filter(isVisible)
+  const hidden = changes.entries.filter((entry) => !isVisible(entry))
+  const updated = visible.filter(({ id }) => visibleBefore.has(id)).length
+  return {
+    added: visible.length - updated,
+    updated,
+    removed: hidden.filter(({ id }) => visibleBefore.has(id)).length,
+    settingsChanged: settingValues(stored.settings) !== settingValues(changes.settings),
   }
+}
+
+function isVisible(entry: Entry): boolean {
+  return entry.deletedAt === undefined
+}
+
+/** Everything the owner can set, as text to compare. Timestamps are left out. */
+function settingValues(settings: Settings): string {
+  const { mainCurrency, monthStartDay, categories, paymentMethods } = settings
+  return JSON.stringify([
+    mainCurrency,
+    monthStartDay,
+    categories.map(({ id, type, name, hidden }) => [id, type, name, hidden]),
+    paymentMethods.map(({ id, name, hidden }) => [id, name, hidden]),
+  ])
+}
+
+function parseBackup(text: string): StoredData {
+  const data = parseJson(text)
   if (!isRecord(data) || !Array.isArray(data.entries)) {
     throw new InvalidBackupError('This file is not a money-track backup')
   }
   if (data.version !== VERSION) {
     throw new InvalidBackupError('This backup was made by a different version of the app')
   }
-  const entries: unknown[] = data.entries
-  if (!entries.every(isEntry)) throw new InvalidBackupError('This backup is damaged')
-  return entries
+  const settings: unknown = data.settings
+  const entries: unknown = data.entries
+  if (!isSettings(settings) || !areEntries(entries, settings.mainCurrency)) {
+    throw new InvalidBackupError('This backup is damaged')
+  }
+  return { entries, settings }
 }
 
-const OPTIONAL_TEXT = ['categoryId', 'merchant', 'via', 'paymentMethodId', 'note']
-const OPTIONAL_TIMES = ['refundedAt', 'deletedAt']
-
-function isEntry(value: unknown): value is Entry {
-  if (!isRecord(value)) return false
-  return (
-    isText(value.id) &&
-    (value.type === 'spending' || value.type === 'income') &&
-    isAmount(value.amount) &&
-    isText(value.currency) &&
-    isAmount(value.amountInMain) &&
-    isText(value.date) &&
-    isValidDate(value.date) &&
-    isTimestamp(value.createdAt) &&
-    isTimestamp(value.updatedAt) &&
-    OPTIONAL_TEXT.every((key) => value[key] === undefined || isText(value[key])) &&
-    OPTIONAL_TIMES.every((key) => value[key] === undefined || isTimestamp(value[key]))
-  )
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new InvalidBackupError('This file is not a money-track backup')
+  }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+function checkSameCurrency(incoming: Settings, stored: Settings): void {
+  if (incoming.mainCurrency !== stored.mainCurrency) {
+    throw new InvalidBackupError(
+      `This backup uses ${incoming.mainCurrency}, but your entries here use ${stored.mainCurrency}`,
+    )
+  }
 }
 
-function isText(value: unknown): value is string {
-  return typeof value === 'string' && value !== ''
+/**
+ * The newest settings win, but items that only one side has are always kept.
+ * On a device without entries the file wins. A setting changed there before restoring
+ * must not bring back the default category names.
+ */
+function mergeSettings({ entries, settings: stored }: StoredData, incoming: Settings): Settings {
+  const incomingIsNewer = incoming.updatedAt > stored.updatedAt
+  const [winner, other] =
+    incomingIsNewer || entries.length === 0 ? [incoming, stored] : [stored, incoming]
+  const merged: Settings = {
+    mainCurrency: winner.mainCurrency,
+    monthStartDay: winner.monthStartDay,
+    categories: mergeItems(winner.categories, other.categories),
+    paymentMethods: mergeItems(winner.paymentMethods, other.paymentMethods),
+    updatedAt: incomingIsNewer ? incoming.updatedAt : stored.updatedAt,
+  }
+  // The last export is about this device, so it never comes from the file.
+  if (stored.lastExportAt !== undefined) merged.lastExportAt = stored.lastExportAt
+  return merged
 }
 
-function isAmount(value: unknown): boolean {
-  return Number.isSafeInteger(value) && Number(value) > 0
-}
-
-function isTimestamp(value: unknown): boolean {
-  return isText(value) && !Number.isNaN(Date.parse(value))
+function mergeItems<T extends { id: string }>(winner: T[], other: T[]): T[] {
+  const ids = new Set(winner.map(({ id }) => id))
+  return [...winner, ...other.filter(({ id }) => !ids.has(id))]
 }

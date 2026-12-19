@@ -58,6 +58,15 @@ describe('totalsBy', () => {
     ])
   })
 
+  it('treats spellings that differ only in case as one merchant or via', () => {
+    const mixed = [
+      anEntry({ amount: 100, merchant: 'Subway', via: 'Talabat' }),
+      anEntry({ amount: 50, merchant: 'subway', via: 'TALABAT' }),
+    ]
+    expect(totalsBy(mixed, 'spending', 'merchant')).toEqual([{ key: 'Subway', total: 150 }])
+    expect(totalsBy(mixed, 'spending', 'via')).toEqual([{ key: 'Talabat', total: 150 }])
+  })
+
   it('keeps income separate from spending', () => {
     expect(totalsBy(entries, 'income', 'merchant')).toEqual([{ key: 'Employer', total: 5000 }])
   })

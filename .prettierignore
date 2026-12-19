@@ -1,5 +1,6 @@
 .claude/
 .impeccable/
+.github/modernize/
 .github/workflows/claude*.yml
 *.md
 package-lock.json

@@ -33,6 +33,19 @@ describe('filterEntries', () => {
     expect(idsFor({ categoryId: 'food' })).toEqual(['sandwich'])
     expect(idsFor({ merchant: 'Claude' })).toEqual(['claude'])
     expect(idsFor({ via: 'Talabat' })).toEqual(['sandwich'])
+    expect(idsFor({ merchant: 'subway' })).toEqual(['sandwich'])
+  })
+
+  it('filters by payment method', () => {
+    const paid = [
+      anEntry({ id: 'cash', paymentMethodId: 'cash' }),
+      anEntry({ id: 'card', paymentMethodId: 'card' }),
+      anEntry({ id: 'none' }),
+    ]
+    const idsPaidBy = (paymentMethodId: string | null) =>
+      filterEntries(paid, { paymentMethodId }).map(({ id }) => id)
+    expect(idsPaidBy('card')).toEqual(['card'])
+    expect(idsPaidBy(null)).toEqual(['none'])
   })
 
   it('finds entries without a category', () => {

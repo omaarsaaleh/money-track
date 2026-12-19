@@ -1,5 +1,7 @@
 import type { Entry } from '../domain/entry'
 import { isValidDate } from '../domain/month'
+import { isKnownCurrency, isValidAmount } from '../domain/money'
+import { timeAfter } from '../domain/timestamps'
 import type { EntryRepository } from '../storage/repository'
 
 export type EntryInput = Pick<Entry, 'type' | 'amount'> &
@@ -19,7 +21,7 @@ export type EntryInput = Pick<Entry, 'type' | 'amount'> &
 
 export type EntryServiceOptions = {
   repository: EntryRepository
-  mainCurrency: string
+  getMainCurrency: () => Promise<string>
   newId: () => string
   now: () => Date
   /** Today's local date, YYYY-MM-DD. */
@@ -39,29 +41,32 @@ export class InvalidEntryError extends Error {
 export type EntryService = ReturnType<typeof createEntryService>
 
 export function createEntryService(options: EntryServiceOptions) {
-  const { repository, mainCurrency, newId, now, today } = options
+  const { repository, getMainCurrency, newId, now, today } = options
 
-  async function find(id: string): Promise<Entry> {
-    const entry = await repository.get(id)
-    if (!entry) throw new Error(`Entry ${id} was not found`)
-    return entry
-  }
-
-  async function store(entry: Entry): Promise<Entry> {
-    await repository.save([entry])
-    return entry
+  /** Changes the stored entry in one step, so an overlapping action is never undone. */
+  async function change(id: string, edit: (entry: Entry, time: string) => Entry): Promise<Entry> {
+    return repository.update(id, (stored) => {
+      const entry = assertFound(id, stored)
+      const updatedAt = timeAfter(entry.updatedAt, now())
+      return { ...edit(entry, updatedAt), updatedAt }
+    })
   }
 
   /** Checks the input and fills in the defaults. */
-  function toFields(input: EntryInput) {
+  async function toFields(input: EntryInput) {
+    const mainCurrency = await getMainCurrency()
     const currency = input.currency ?? mainCurrency
     const amountInMain = currency === mainCurrency ? input.amount : input.amountInMain
     const date = input.date ?? today()
 
-    if (!isPositiveWhole(input.amount)) {
+    if (!isValidAmount(input.amount)) {
       throw new InvalidEntryError('amount', 'Amount must be more than zero')
     }
-    if (amountInMain === undefined || !isPositiveWhole(amountInMain)) {
+    // An unknown code has no reliable number of decimals, and a backup with it is rejected.
+    if (!isKnownCurrency(currency)) {
+      throw new InvalidEntryError('currency', 'Currency is not valid')
+    }
+    if (amountInMain === undefined || !isValidAmount(amountInMain)) {
       throw new InvalidEntryError('amountInMain', `Enter the cost in ${mainCurrency}`)
     }
     if (!isValidDate(date)) throw new InvalidEntryError('date', 'Date is not valid')
@@ -84,50 +89,51 @@ export function createEntryService(options: EntryServiceOptions) {
 
   async function addEntry(input: EntryInput): Promise<Entry> {
     const timestamp = now().toISOString()
-    return store({ ...toFields(input), id: newId(), createdAt: timestamp, updatedAt: timestamp })
+    const fields = await toFields(input)
+    const entry = { ...fields, id: newId(), createdAt: timestamp, updatedAt: timestamp }
+    await repository.save([entry])
+    return entry
   }
 
   /** Replaces what the user can edit. Optional fields left out are cleared. */
   async function updateEntry(id: string, input: EntryInput): Promise<Entry> {
-    const { createdAt, refundedAt, deletedAt } = await find(id)
-    return store({
-      ...toFields(input),
-      ...withoutBlanks({ refundedAt: input.type === 'spending' ? refundedAt : undefined }),
-      ...withoutBlanks({ deletedAt }),
+    const fields = await toFields(input)
+    return change(id, ({ createdAt, updatedAt, refundedAt, deletedAt }) => ({
+      ...fields,
+      ...withoutBlanks({
+        refundedAt: input.type === 'spending' ? refundedAt : undefined,
+        deletedAt,
+      }),
       id,
       createdAt,
-      updatedAt: now().toISOString(),
-    })
+      updatedAt,
+    }))
   }
 
   async function deleteEntry(id: string): Promise<Entry> {
-    const timestamp = now().toISOString()
-    return store({ ...(await find(id)), deletedAt: timestamp, updatedAt: timestamp })
+    return change(id, (entry, time) => ({ ...entry, deletedAt: time }))
   }
 
   async function restoreEntry(id: string): Promise<Entry> {
-    const entry: Entry = { ...(await find(id)), updatedAt: now().toISOString() }
-    delete entry.deletedAt
-    return store(entry)
+    return change(id, (entry) => without(entry, 'deletedAt'))
   }
 
   async function refundEntry(id: string): Promise<Entry> {
-    const entry = await find(id)
-    if (entry.type !== 'spending')
-      throw new InvalidEntryError('type', 'Only spending is refundable')
-    const timestamp = now().toISOString()
-    return store({ ...entry, refundedAt: timestamp, updatedAt: timestamp })
+    return change(id, (entry, time) => {
+      if (entry.type !== 'spending') {
+        throw new InvalidEntryError('type', 'Only spending is refundable')
+      }
+      return { ...entry, refundedAt: time }
+    })
   }
 
   async function undoRefund(id: string): Promise<Entry> {
-    const entry: Entry = { ...(await find(id)), updatedAt: now().toISOString() }
-    delete entry.refundedAt
-    return store(entry)
+    return change(id, (entry) => without(entry, 'refundedAt'))
   }
 
   /** Logs the same entry again with today's date. */
   async function repeatEntry(id: string): Promise<Entry> {
-    return addEntry({ ...(await find(id)), date: today() })
+    return addEntry({ ...assertFound(id, await repository.get(id)), date: today() })
   }
 
   return {
@@ -141,8 +147,15 @@ export function createEntryService(options: EntryServiceOptions) {
   }
 }
 
-function isPositiveWhole(amount: number): boolean {
-  return Number.isSafeInteger(amount) && amount > 0
+function assertFound(id: string, entry: Entry | undefined): Entry {
+  if (!entry) throw new Error(`Entry ${id} was not found`)
+  return entry
+}
+
+function without(entry: Entry, field: 'deletedAt' | 'refundedAt'): Entry {
+  const copy = { ...entry }
+  delete copy[field]
+  return copy
 }
 
 /** Trims text and drops fields that are empty. */

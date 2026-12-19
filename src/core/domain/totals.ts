@@ -1,4 +1,5 @@
 import { countsTowardTotals, type Entry, type EntryType } from './entry'
+import { toNameKey } from './names'
 
 export type Summary = { spent: number; income: number; left: number }
 
@@ -13,15 +14,25 @@ export function summarize(entries: Entry[]): Summary {
   return { spent, income, left: income - spent }
 }
 
-/** Totals for one type, grouped by a field, largest first. */
+/**
+ * Totals for one type, grouped by a field, largest first.
+ * "Subway" and "subway" are one group, shown with the spelling that comes first.
+ */
 export function totalsBy(entries: Entry[], type: EntryType, field: GroupKey): GroupTotal[] {
-  const totals = new Map<string | null, number>()
+  const groups = new Map<string | null, GroupTotal>()
   for (const entry of entries) {
     if (entry.type !== type || !countsTowardTotals(entry)) continue
     const key = entry[field] ?? null
-    totals.set(key, (totals.get(key) ?? 0) + entry.amountInMain)
+    const groupKey = key === null ? null : toGroupKey(field, key)
+    const group = groups.get(groupKey) ?? { key, total: 0 }
+    groups.set(groupKey, { ...group, total: group.total + entry.amountInMain })
   }
-  return [...totals].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total)
+  return [...groups.values()].sort((a, b) => b.total - a.total)
+}
+
+/** Names are typed by hand, so they are compared loosely. IDs must match exactly. */
+export function toGroupKey(field: GroupKey, value: string): string {
+  return field === 'merchant' || field === 'via' ? toNameKey(value) : value
 }
 
 function totalOf(entries: Entry[], type: EntryType): number {
