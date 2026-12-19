@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAmount, parseAmount } from './money'
+import { amountToInput, formatAmount, isKnownCurrency, parseAmount } from './money'
 
 describe('parseAmount', () => {
   it.each([
@@ -38,4 +38,26 @@ describe('formatAmount', () => {
     expect(formatAmount(4250, 'KWD')).toBe('4.250')
     expect(formatAmount(500, 'JPY')).toBe('500')
   })
+})
+
+describe('amountToInput', () => {
+  it.each([
+    [12550, 'EGP', '125.50'],
+    [12500, 'EGP', '125'],
+    [5, 'EGP', '0.05'],
+    [125000000, 'EGP', '1250000'],
+    [4250, 'KWD', '4.250'],
+    [1, 'KWD', '0.001'],
+    [500, 'JPY', '500'],
+    [Number.MAX_SAFE_INTEGER, 'EGP', '90071992547409.91'],
+  ])('writes %i %s as %s, which reads back the same', (amount, currency, expected) => {
+    expect(amountToInput(amount, currency)).toBe(expected)
+    expect(parseAmount(expected, currency)).toBe(amount)
+  })
+})
+
+it('knows real currency codes', () => {
+  expect(isKnownCurrency('EGP')).toBe(true)
+  expect(isKnownCurrency('egp')).toBe(false)
+  expect(isKnownCurrency('ABC')).toBe(false)
 })

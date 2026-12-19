@@ -1,7 +1,17 @@
+const CURRENCIES = new Set(Intl.supportedValuesOf('currency'))
+
+export function isKnownCurrency(currency: string): boolean {
+  return CURRENCIES.has(currency)
+}
+
+type CurrencyFormat = { decimals: number; formatter: Intl.NumberFormat }
+
+/** Formatters are slow to create, and long lists show thousands of amounts. */
+const formats = new Map<string, CurrencyFormat>()
+
 /** Number of decimals a currency uses: EGP 2, KWD 3, JPY 0. */
 export function decimalsFor(currency: string): number {
-  const options = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-  return options.maximumFractionDigits ?? 2
+  return formatFor(currency).decimals
 }
 
 /**
@@ -19,15 +29,42 @@ export function parseAmount(text: string, currency: string): number | null {
 
   // Joining the digits avoids decimal arithmetic, and so rounding errors.
   const amount = Number(whole + fraction.padEnd(decimals, '0'))
-  return Number.isSafeInteger(amount) && amount > 0 ? amount : null
+  return isValidAmount(amount) ? amount : null
+}
+
+/** In the smallest unit. Saving and importing share this rule, so a backup always fits back in. */
+export function isValidAmount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) > 0
 }
 
 /** Shows an amount without the currency code. Decimals appear only when needed. */
 export function formatAmount(amount: number, currency: string): string {
-  const decimals = decimalsFor(currency)
-  const isWhole = amount % 10 ** decimals === 0
-  return new Intl.NumberFormat('en', {
-    minimumFractionDigits: isWhole ? 0 : decimals,
+  const { decimals, formatter } = formatFor(currency)
+  return formatter.format(amount / 10 ** decimals)
+}
+
+function formatFor(currency: string): CurrencyFormat {
+  const format = formats.get(currency) ?? createFormat(currency)
+  formats.set(currency, format)
+  return format
+}
+
+function createFormat(currency: string): CurrencyFormat {
+  const options = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+  const decimals = options.maximumFractionDigits ?? 2
+  const formatter = new Intl.NumberFormat('en', {
+    minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
-  }).format(amount / 10 ** decimals)
+    trailingZeroDisplay: 'stripIfInteger',
+  })
+  return { decimals, formatter }
+}
+
+/** Writes an amount the way someone would type it, so `parseAmount` reads it back exactly. */
+export function amountToInput(amount: number, currency: string): string {
+  const decimals = decimalsFor(currency)
+  const digits = String(amount).padStart(decimals + 1, '0')
+  const whole = digits.slice(0, digits.length - decimals)
+  const fraction = digits.slice(digits.length - decimals)
+  return Number(fraction) === 0 ? whole : `${whole}.${fraction}`
 }

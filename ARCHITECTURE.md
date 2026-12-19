@@ -1,8 +1,8 @@
 # Architecture
 
-How the code is organised and why. For what the app does, see [PRODUCT.md](PRODUCT.md).
+How the code is organised and why. For what the app does, see [PRODUCT.md](PRODUCT.md). For how it looks, see [DESIGN.md](DESIGN.md).
 
-Status: `src/core` has its first version. `src/web` and the Dexie storage do not exist yet.
+Status: version 1 is built. It has not been used on a real phone yet.
 
 ## The main idea
 
@@ -28,6 +28,7 @@ src/
     hooks/            The bridge to core: useEntries, useMonthSummary
     ui/               Shared components: Button, Amount, Field, Chip, Sheet
     styles/           tokens.css
+    testing.tsx       Helpers shared by the screen tests
 ```
 
 | Folder | Does | Does not |
@@ -41,7 +42,7 @@ src/
 
 ## Import rules
 
-ESLint enforces rules 1 to 4. Rules 5 and 6 will be added with `src/web`.
+ESLint enforces these.
 
 1. `core` never imports from `web`, and never imports React.
 2. `domain` imports nothing from `services` or `storage`.
@@ -50,7 +51,7 @@ ESLint enforces rules 1 to 4. Rules 5 and 6 will be added with `src/web`.
 5. Only `web/hooks` imports `core` code. Other `web` folders may import `core` types.
 6. A feature never imports another feature. Shared parts move to `web/ui` or `web/hooks`.
 
-The app shell in `web/app` is the one exception to rule 5. It creates the Dexie storage at startup and hands it to the services.
+There are two exceptions to rule 5. The app shell in `web/app` creates the Dexie storage at startup and hands it to the services. `web/testing.tsx` gives screen tests the in-memory storage.
 
 ## Example: saving an entry
 
@@ -88,12 +89,23 @@ type Entry = {
 - **Dates are plain text** (`YYYY-MM-DD`) in local time. This stops entries from moving to another day.
 - **Timestamps** (`createdAt`, `updatedAt`, `refundedAt`, `deletedAt`) are UTC.
 - **Totals use `amountInMain`** and skip deleted and refunded entries.
+- **The main currency is locked once any entry exists.** Otherwise `amountInMain` in old entries would be wrong.
 - **Deleting sets `deletedAt`.** Records are not erased.
 - **IDs are UUIDs** created on the device.
+- **Changes happen in one step.** Storage reads and writes a record together through `update`, so two quick actions never undo each other.
+- **`updatedAt` always moves forward**, even if the phone's clock moves back.
+- **Merchant and Via ignore upper and lower case.** "Subway" and "subway" count as one.
 
 ## Adding cloud sync later
 
 Sync goes behind the contract in `repository.ts`. IDs, timestamps and `deletedAt` exist so that changes can be merged between devices. Screens should need little change beyond a login and a sync status.
+
+## Screens and updates
+
+- **All data is loaded once** by `DataProvider` and kept current by live queries. Screens read it through hooks and do not wait.
+- **Filters live in the address**, so Back works and Overview can link to a filtered History.
+- **Screens are not loaded on demand.** An app update removes the old files, so a page that was already open could no longer load them.
+- **Updates install in the background** and apply the next time the app is opened. The app never reloads by itself.
 
 ## Hosting
 
@@ -129,12 +141,10 @@ Tests sit next to the code they cover. Run `npm test`, or `npm run check` for ev
 - Every rule in `core/domain` has tests, above all totals, months and money.
 - Services are tested with an in-memory version of the storage contract.
 - Export followed by import must give back the same data.
+- Both storages pass the same tests, in `repository-contract.ts`.
+- Screens are tested with the real services on top of the in-memory storage.
 
 ## Avoid
 
 - Separate packages or a separate backend.
 - Interfaces for things with only one version. Storage is the exception, because it is planned to change.
-
-## Open decision
-
-- **Changing the main currency:** the proposal is to lock it once entries exist. Otherwise `amountInMain` in old entries would be wrong.

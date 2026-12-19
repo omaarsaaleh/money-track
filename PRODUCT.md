@@ -69,7 +69,7 @@ Examples:
 - Picking a known merchant can fill in its last category and Via. Both stay editable.
 
 **History**
-- Entries are grouped by day.
+- Entries are grouped by day, and each month starts with its name and total spent.
 - Entries can be edited and deleted, and a delete can be undone.
 - **Repeat:** log an old entry again with today's date.
 - **Refund:** a refunded entry stays in history but stops counting as spending.
@@ -78,18 +78,18 @@ Examples:
 
 **Overview**
 - Total spent this month leads. Income and what's left are secondary.
-- Comparison with the previous month.
-- Charts for income and spending per month, and for totals by category. Charts follow the active filters.
+- Comparison with the previous month. The current month is compared up to the same day.
+- Charts for spending per day, income and spending per month, and totals by category. Charts follow the active filters.
 
 **Settings**
-- Main currency. Defaults to EGP.
+- Main currency. Defaults to EGP, and is locked after the first entry.
 - The day the month starts. Defaults to the 1st.
 - Categories, separate for spending and income: add, rename or hide.
 - Payment methods: edit the list.
 
 **Backup**
-- Export and import all data.
-- A reminder when there has been no recent export.
+- Export and import all data. An import merges: the newest version of each entry wins.
+- A reminder when there has been no export for 30 days.
 
 ### Later
 
@@ -117,22 +117,23 @@ Examples:
 - **Via:** the app or store the purchase went through.
 - **Left:** income minus spending for the month. It is not a bank balance.
 
-### Open decisions
+### Decisions
 
-- **Other currencies:** the proposal is to enter the original amount plus its cost in the main currency, so totals add up without exchange rates.
-- **Refunds:** whether partial refunds are needed.
-- **Appearance:** the proposal is to follow the phone's light or dark setting.
+- **Other currencies:** enter the original amount plus its cost in the main currency, so totals add up without exchange rates.
+- **Main currency:** locked once any entry exists, even a deleted one.
+- **Refunds:** full refunds only.
+- **Appearance:** follows the phone's light or dark setting.
 
 ## Brand Commitments
 
 - The name is money-track.
 - It must not feel like a bank: not corporate, cold or formal.
-- The look is the familiar finance app, done well: clear cards, standard controls and no visual theme.
+- The look is Pulse: spending drawn as a line with peaks. See DESIGN.md.
 - Revolut sets the quality bar. Match its polish, do not copy it.
 
 ## Evidence on Hand
 
-No real entries, logo or other assets exist yet. Label sample data as sample data.
+No real entries exist yet. Label sample data as sample data.
 
 ## Product Principles
 
