@@ -19,6 +19,25 @@ export function daysSoFar(days: number[], period: Period, today: string): number
   return days.filter((_, day) => day < elapsed || days.slice(day).some((spent) => spent > 0))
 }
 
+/**
+ * The spending in `entries` now, and once the entry `replacedId` is replaced by `adding`. Pass
+ * `adding` as 0 for income, which is not spending.
+ */
+export function spendingChange(
+  entries: Entry[],
+  replacedId: string | undefined,
+  adding: number,
+): { before: number; after: number } {
+  let before = 0
+  let replaced = 0
+  for (const entry of entries) {
+    if (!isSpending(entry)) continue
+    before += entry.amountInMain
+    if (entry.id === replacedId) replaced += entry.amountInMain
+  }
+  return { before, after: before - replaced + adding }
+}
+
 export function highestSpending(entries: Entry[]): number {
   return entries.reduce(
     (highest, entry) => (isSpending(entry) ? Math.max(highest, entry.amountInMain) : highest),

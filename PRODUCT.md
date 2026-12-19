@@ -67,6 +67,7 @@ Examples:
 - Only the amount has to be typed. Category is one tap, and other optional fields sit under "More details".
 - Merchant and Via suggest names used before.
 - Picking a known merchant can fill in its last category and Via. Both stay editable.
+- Under the pulse, the month's total spent. While an amount is typed, it shows the total before and after, such as "1,250 → 1,400".
 
 **History**
 - Entries are grouped by day, and each month starts with its name and total spent.

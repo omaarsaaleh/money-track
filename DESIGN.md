@@ -11,7 +11,7 @@ The values are in `src/web/styles/tokens.css`. This file explains how to use the
 
 | Screen | How the pulse is used |
 |---|---|
-| Add | This month as one line. The day of the entry rises while the amount is typed. Its size depends only on the screen, never on the categories. Hidden when the screen is too short |
+| Add | This month as one line. The day of the entry rises while the amount is typed. Under it, the month's total spent, with the new total in orange while an amount is typed. Its size depends only on the screen, never on the categories. Hidden when the screen is too short |
 | History | The line runs down the list and breaks between months. Each entry is a peak, filled with its category color |
 | Overview | One line per month, each in its own row of the same height. Peaks never reach the month above. Touching a row reads a day |
 
