@@ -11,10 +11,10 @@ afterEach(cleanup)
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
 const nameInput = () => screen.getByLabelText<HTMLInputElement>('Name')
 
-it('goes back to Overview', async () => {
+it('goes back to Home', async () => {
   await renderSettings()
-  await userEvent.click(screen.getByRole('link', { name: 'Back to Overview' }))
-  expect(screen.getByText('The overview')).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: 'Back to Home' }))
+  expect(screen.getByText('Home')).toBeTruthy()
 })
 
 describe('main currency', () => {

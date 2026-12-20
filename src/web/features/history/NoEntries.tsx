@@ -13,7 +13,7 @@ export function NoEntries({ hasSearch, hasFilters, onClear }: NoEntriesProps) {
       <EmptyState
         title="No entries yet"
         body="What you spend and earn will show up here, day by day."
-        action={<Button onClick={() => void navigate('/')}>Add an entry</Button>}
+        action={<Button onClick={() => void navigate('/add')}>Add an entry</Button>}
       />
     )
   }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Entry } from '../../../core/domain/entry'
 import { addFakeDialogs } from '../../testing'
 import { entry, openScreen } from './testing'
 
@@ -18,13 +19,12 @@ afterEach(() => {
 const wait = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const isPressed = (name: string | RegExp) => button(name).getAttribute('aria-pressed') === 'true'
-const notice = () => screen.getByRole('status', { name: 'Last action' }).textContent
-const undoButton = () => screen.queryByRole('button', { name: 'Undo' })
-const openTab = (name: string) => {
+const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
+const toast = () => screen.getByRole('status').textContent
+const openLink = (name: string) => {
   fireEvent.click(screen.getByRole('link', { name }))
   return wait()
 }
-const amount = () => screen.getByText('Amount').parentElement?.textContent
 
 async function tap(...names: (string | RegExp)[]) {
   for (const name of names) {
@@ -32,27 +32,22 @@ async function tap(...names: (string | RegExp)[]) {
     await wait()
   }
 }
-const typeAmount = (text: string) =>
-  tap(...[...text].map((key) => (key === '.' ? 'Decimal point' : key)))
 
-function fill(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+async function fill(label: string, value: string) {
+  fireEvent.change(input(label), { target: { value } })
+  await wait()
 }
 
-async function closeDetails() {
-  await tap('Done')
-  await wait(300)
-}
+/** Opens Add from Home, as the + in the tab bar does. */
+const openAdd = (initial: Entry[] = []) => openScreen(['/', '/add'], initial)
 
 const lunch = entry({ merchant: 'Subway', categoryId: 'food', via: 'Talabat' })
 
-test('saves a basic entry, confirms it and starts over', async () => {
-  const { saved } = await openScreen(['/'])
+test('saves a basic entry, goes back Home and confirms it', async () => {
+  const { saved } = await openAdd()
   expect(button('Save').hasAttribute('disabled')).toBe(true)
-  await typeAmount('1250.5')
-  expect(amount()).toBe('Amount 1,250.5 EGP')
-  await tap('Food')
-  await tap('Save')
+  await fill('Amount', '1250.5')
+  await tap('Food', 'Save')
 
   expect(saved()).toHaveLength(1)
   expect(saved()[0]).toMatchObject({
@@ -63,109 +58,99 @@ test('saves a basic entry, confirms it and starts over', async () => {
     date: '2026-12-19',
   })
   expect(saved()[0]).not.toHaveProperty('merchant')
-  expect(notice()).toBe('Saved 1,250.50 EGP')
+  expect(screen.getByText('Home screen')).toBeTruthy()
+  expect(toast()).toBe('Saved 1,250.50 EGPUndo')
+
+  await openLink('Add entry')
+  expect(input('Amount').value).toBe('')
   expect(isPressed('Food')).toBe(false)
 })
 
 test('Undo deletes the entry', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('5')
-  expect(notice()).toBe('')
-  await tap('Save')
-  await tap('Undo')
+  const { saved } = await openAdd()
+  await fill('Amount', '5')
+  await tap('Save', 'Undo')
   expect(saved()[0]?.deletedAt).toBeDefined()
-  expect(notice()).toBe('Entry removed')
-  expect(undoButton()).toBeNull()
+  expect(toast()).toBe('Entry removed')
 })
 
 test('says so when Undo fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const { storage, saved } = await openScreen(['/'])
-  await typeAmount('5')
+  const { storage, saved } = await openAdd()
+  await fill('Amount', '5')
   await tap('Save')
   vi.spyOn(storage.entries, 'update').mockRejectedValueOnce(new Error('Disk is full'))
   await tap('Undo')
-  expect(notice()).toBe('Could not undo. The entry is still saved.')
+  expect(toast()).toBe('Could not undo. The entry is still saved.')
   expect(saved()[0]?.deletedAt).toBeUndefined()
 })
 
-test('the confirmation takes the place of the amount, not of a toast', async () => {
-  await openScreen(['/'])
-  await typeAmount('5')
-  await tap('Save')
-  expect(screen.getAllByRole('status').map(({ textContent }) => textContent)).toEqual([
-    'Saved 5 EGP',
-    '',
-  ])
-  expect(screen.queryByText('Amount')).toBeNull()
+test('Close goes back Home, also when Add was opened from a link', async () => {
+  await openAdd()
+  await tap('Close')
+  expect(screen.getByText('Home screen')).toBeTruthy()
+
+  cleanup()
+  await openScreen(['/add'])
+  await tap('Close')
+  expect(screen.getByText('Home screen')).toBeTruthy()
 })
 
-test('the confirmation makes way for a digit and does not come back', async () => {
-  await openScreen(['/'])
-  await typeAmount('5')
-  await tap('Save')
-  await typeAmount('7')
-  expect(notice()).toBe('')
-  expect(undoButton()).toBeNull()
-  await tap('Delete last digit')
-  expect(undoButton()).toBeNull()
-  expect(amount()).toBe('Amount 0 EGP')
-})
-
-test('the confirmation makes way for another currency', async () => {
-  await openScreen(['/'])
-  await typeAmount('5')
-  await tap('Save', 'More details')
-  fill('Currency', 'USD')
-  await closeDetails()
-  expect(undoButton()).toBeNull()
-  expect(button(/^Paid in USD/)).toBeTruthy()
-})
-
-test('the confirmation goes away after 10 seconds', async () => {
-  await openScreen(['/'])
-  await typeAmount('5')
-  await tap('Save')
-  await wait(9_000)
-  expect(undoButton()).not.toBeNull()
-  await wait(1_000)
-  expect(undoButton()).toBeNull()
-  expect(amount()).toBe('Amount 0 EGP')
-})
-
-test('keeps an unfinished entry while looking at another tab', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('18')
-  await tap('Food')
-  await openTab('History tab')
+test('keeps an unfinished entry after closing or looking at another tab', async () => {
+  const { saved } = await openAdd()
+  await fill('Amount', '18')
+  await tap('Food', 'Close')
+  await openLink('History tab')
   vi.setSystemTime(new Date('2026-12-20T08:00:00'))
-  await openTab('Add tab')
-  expect(amount()).toBe('Amount 18 EGP')
+  await openLink('Add entry')
+  expect(input('Amount').value).toBe('18')
   expect(isPressed('Food')).toBe(true)
   await tap('Save')
   expect(saved()[0]?.date).toBe('2026-12-20')
-  await openTab('History tab')
-  await openTab('Add tab')
-  expect(amount()).toBe('Amount 0 EGP')
-  expect(isPressed('Food')).toBe(false)
 })
 
-test('errors take the place of the details row until something changes', async () => {
-  await openScreen(['/'])
-  await typeAmount('0')
+test('every field is on the screen, without a sheet', async () => {
+  await openAdd()
+  for (const label of ['Amount', 'Merchant', 'Via', 'Date', 'Note', 'Currency']) {
+    expect(input(label)).toBeTruthy()
+  }
+  expect(screen.getByRole('group', { name: 'Payment method' })).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('the amount takes only digits and the decimals of the currency', async () => {
+  await openAdd()
+  await fill('Amount', '00012a,555')
+  expect(input('Amount').value).toBe('12.55')
+  await fill('Currency', 'other')
+  await fill('Currency code', 'JPY')
+  await fill('Paid in JPY', '1500.5')
+  expect(input('Paid in JPY').value).toBe('1500')
+})
+
+test('shows the month total before and after the typed amount', async () => {
+  await openAdd([entry({ amount: 125000, amountInMain: 125000, date: '2026-12-02' })])
+  const total = () => screen.getByText(/^December/).textContent
+  expect(total()).toBe('December · 1,250 EGP spent')
+  await fill('Amount', '150')
+  expect(total()).toBe('December · from 1,250 →  to 1,400 EGP spent')
+})
+
+test('an error shows next to the amount until it changes', async () => {
+  const { saved } = await openAdd()
+  await fill('Amount', '0')
   await tap('Save')
-  expect(screen.getByRole('alert')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'More details' })).toBeNull()
-  await typeAmount('5')
+  expect(screen.getByRole('alert').textContent).toBe('Amount must be more than zero')
+  expect(input('Amount').getAttribute('aria-invalid')).toBe('true')
+  await fill('Amount', '5')
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(button('More details')).toBeTruthy()
+  expect(saved()).toHaveLength(0)
 })
 
 test('a hidden category is never filled in from a merchant', async () => {
-  const { saved } = await openScreen(['/'], [entry({ merchant: 'Kiosk', categoryId: 'old' })])
-  await typeAmount('5')
-  await tap('More details', 'Kiosk')
-  await closeDetails()
+  const { saved } = await openAdd([entry({ merchant: 'Kiosk', categoryId: 'old' })])
+  await fill('Amount', '5')
+  await tap('Kiosk')
   expect(screen.queryByRole('button', { name: 'Old habit' })).toBeNull()
   await tap('Save')
   expect(saved()[1]).toMatchObject({ merchant: 'Kiosk' })
@@ -173,24 +158,20 @@ test('a hidden category is never filled in from a merchant', async () => {
 })
 
 test('changing the currency clears the cost', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('20')
-  await tap('More details')
-  fill('Currency', 'USD')
-  await closeDetails()
-  await tap(/^Cost in EGP/)
-  await typeAmount('980')
-  await tap(/^Details/)
-  fill('Currency', 'EUR')
-  await closeDetails()
+  const { saved } = await openAdd()
+  await fill('Amount', '20')
+  await fill('Currency', 'USD')
+  await fill('Cost in EGP', '980')
+  await fill('Currency', 'EUR')
+  expect(input('Cost in EGP').value).toBe('')
   await tap('Save')
   expect(screen.getByRole('alert').textContent).toBe('Enter the cost in EGP')
   expect(saved()).toHaveLength(0)
 })
 
 test('a double tap saves once', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('5')
+  const { saved } = await openAdd()
+  await fill('Amount', '5')
   const save = button('Save')
   fireEvent.click(save)
   fireEvent.click(save)
@@ -200,28 +181,19 @@ test('a double tap saves once', async () => {
 
 test('keeps everything typed when saving fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const { save, saved } = await openScreen(['/'])
+  const { save, saved } = await openAdd()
   save.mockRejectedValueOnce(new Error('Disk is full'))
-  await typeAmount('45')
-  await tap('Food')
-  await tap('Save')
+  await fill('Amount', '45')
+  await tap('Food', 'Save')
   expect(screen.getByRole('alert').textContent).toBe('This entry was not saved. Try again.')
-  expect(amount()).toBe('Amount 45 EGP')
+  expect(input('Amount').value).toBe('45')
   expect(isPressed('Food')).toBe(true)
   await tap('Save')
   expect(saved()).toHaveLength(1)
 })
 
-test('refuses an amount of zero', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('0')
-  await tap('Save')
-  expect(screen.getByRole('alert').textContent).toBe('Amount must be more than zero')
-  expect(saved()).toHaveLength(0)
-})
-
 test('tapping a category again clears it', async () => {
-  await openScreen(['/'])
+  await openAdd()
   await tap('Food')
   expect(isPressed('Food')).toBe(true)
   await tap('Food')
@@ -229,16 +201,14 @@ test('tapping a category again clears it', async () => {
 })
 
 test('income has its own categories and no via', async () => {
-  const { saved } = await openScreen(['/'], [lunch])
-  await tap('Food', 'More details', 'Subway')
-  await closeDetails()
+  const { saved } = await openAdd([lunch])
+  await tap('Food', 'Subway')
   fireEvent.click(screen.getByLabelText('Income'))
+  await wait()
   expect(screen.queryByRole('button', { name: 'Food' })).toBeNull()
-  await typeAmount('9')
-  await tap(/^Details/)
   expect(screen.getByLabelText('From')).toBeTruthy()
   expect(screen.queryByLabelText('Via')).toBeNull()
-  await closeDetails()
+  await fill('Amount', '9')
   await tap('Save')
   const income = saved().find(({ type }) => type === 'income')
   expect(income).toBeDefined()
@@ -247,65 +217,47 @@ test('income has its own categories and no via', async () => {
 })
 
 test('a known merchant fills in its last category and via', async () => {
-  const { saved } = await openScreen(['/'], [lunch])
-  await typeAmount('185')
-  await tap('More details', 'Subway')
-  expect(screen.getByLabelText<HTMLInputElement>('Via').value).toBe('Talabat')
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
-  await wait()
+  const { saved } = await openAdd([lunch])
+  await fill('Amount', '185')
+  await tap('Subway')
+  expect(input('Via').value).toBe('Talabat')
+  await tap('Save')
   expect(saved()[1]).toMatchObject({ merchant: 'Subway', via: 'Talabat', categoryId: 'food' })
 })
 
 test('a merchant never replaces what the user chose', async () => {
-  await openScreen(['/'], [lunch])
-  await tap('Fun', 'More details')
-  fill('Via', 'Elmenus')
+  await openAdd([lunch])
+  await tap('Fun')
+  await fill('Via', 'Elmenus')
   await tap('Subway')
-  expect(screen.getByLabelText<HTMLInputElement>('Via').value).toBe('Elmenus')
-  await closeDetails()
+  expect(input('Via').value).toBe('Elmenus')
   expect(isPressed('Fun')).toBe(true)
-  expect(button(/^Details/).textContent).toContain('Subway via Elmenus')
 })
 
 test('filled-in values follow the merchant when it changes', async () => {
-  await openScreen(['/'], [lunch])
-  await tap('More details', 'Subway')
-  fill('Merchant', 'Somewhere new')
-  expect(screen.getByLabelText<HTMLInputElement>('Via').value).toBe('')
-  await closeDetails()
+  await openAdd([lunch])
+  await tap('Subway')
+  await fill('Merchant', 'Somewhere new')
+  expect(input('Via').value).toBe('')
   expect(isPressed('Food')).toBe(false)
 })
 
 test('another currency needs its cost in the main currency', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('20')
-  await tap('More details')
-  fill('Currency', 'USD')
-  await closeDetails()
+  const { saved } = await openAdd()
+  await fill('Currency', 'USD')
+  await fill('Paid in USD', '20')
   await tap('Save')
   expect(screen.getByRole('alert').textContent).toBe('Enter the cost in EGP')
-  expect(isPressed(/^Cost in EGP/)).toBe(true)
-  await typeAmount('980')
+  await fill('Cost in EGP', '980')
   await tap('Save')
   expect(saved()[0]).toMatchObject({ amount: 2000, currency: 'USD', amountInMain: 98000 })
-
-  // The next entry in another currency starts at the amount again, not at the cost.
-  await tap('More details')
-  fill('Currency', 'USD')
-  await closeDetails()
-  expect(isPressed(/^Paid in USD/)).toBe(true)
-  await typeAmount('3')
-  expect(button(/^Paid in USD/).textContent).toBe('Paid in USD3')
 })
 
-test('the number pad follows the decimals of the currency', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('12.5')
-  await tap('More details')
-  fill('Currency', 'other')
-  fill('Currency code', 'jpy')
-  await closeDetails()
-  expect(screen.queryByRole('button', { name: 'Decimal point' })).toBeNull()
+test('refuses decimals the currency does not have', async () => {
+  const { saved } = await openAdd()
+  await fill('Amount', '12.5')
+  await fill('Currency', 'other')
+  await fill('Currency code', 'jpy')
   await tap('Save')
   expect(screen.getByRole('alert').textContent).toBe('JPY amounts have no decimals')
   expect(saved()).toHaveLength(0)
@@ -314,29 +266,24 @@ test('the number pad follows the decimals of the currency', async () => {
 test.each([
   ['US', 'Enter a three-letter currency code'],
   ['ZZZ', 'Currency is not valid'],
-])('reopens the details when the currency code is %s', async (code, message) => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('12')
-  await tap('More details')
-  fill('Currency', 'other')
-  fill('Currency code', code)
-  await closeDetails()
+])('shows the error next to the currency when its code is %s', async (code, message) => {
+  const { saved } = await openAdd()
+  await fill('Amount', '12')
+  await fill('Currency', 'other')
+  await fill('Currency code', code)
   await tap('Save')
-  const details = within(screen.getByRole('dialog'))
-  expect(details.getByRole('alert').textContent).toBe(message)
+  expect(screen.getByRole('alert').textContent).toBe(message)
   expect(saved()).toHaveLength(0)
 })
 
 test('uses the new day after midnight, unless a date was picked', async () => {
-  const { saved } = await openScreen(['/'])
-  await typeAmount('1')
+  const { saved } = await openAdd()
+  await fill('Amount', '1')
   vi.setSystemTime(new Date('2026-12-20T08:00:00'))
   await tap('Save')
-  await tap('More details')
-  fill('Date', '2026-12-15')
-  await closeDetails()
-  expect(button(/^Details/).textContent).toContain('Tue 15 Dec')
-  await typeAmount('2')
+  await openLink('Add entry')
+  await fill('Date', '2026-12-15')
+  await fill('Amount', '2')
   await tap('Save')
   expect(saved().map(({ date }) => date)).toEqual(['2026-12-20', '2026-12-15'])
 })

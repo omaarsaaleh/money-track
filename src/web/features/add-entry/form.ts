@@ -25,9 +25,6 @@ export type EntryForm = {
 /** `isChosen` is false while the category may still be filled in from the merchant. */
 type CategoryChoice = { id: string; isChosen: boolean }
 
-/** Which of the two amounts the number pad types into. */
-export type MoneyField = 'amount' | 'cost'
-
 export type UpdateForm = (change: (form: EntryForm) => EntryForm) => void
 
 const NO_CATEGORY: CategoryChoice = { id: '', isChosen: false }
@@ -154,9 +151,18 @@ function readAmount(text: string, currency: string): number {
   return parseAmount(text, currency) ?? 0
 }
 
-/** Adds thousands separators to typed text and keeps the rest as typed: "1250." is "1,250." */
-export function showTyped(text: string): string {
-  if (text === '') return '0'
-  const [whole = '', ...fraction] = text.split('.')
-  return [whole.replace(/\B(?=(\d{3})+$)/g, ','), ...fraction].join('.')
+const MAX_WHOLE_DIGITS = 12
+
+/**
+ * Keeps typed text a valid amount: digits and one decimal point, with no more decimals than
+ * the currency has. A comma counts as the decimal point, as some keyboards type one.
+ */
+export function cleanAmount(text: string, decimals: number): string {
+  const [whole = '', ...rest] = text
+    .replace(/,/g, '.')
+    .replace(/[^\d.]/g, '')
+    .split('.')
+  const digits = whole.replace(/^0+(?=\d)/, '').slice(0, MAX_WHOLE_DIGITS)
+  if (rest.length === 0 || decimals === 0) return digits
+  return `${digits || '0'}.${rest.join('').slice(0, decimals)}`
 }

@@ -247,6 +247,6 @@ describe('search and filters', () => {
   test('points to Add when there are no entries at all', async () => {
     await renderHistory([])
     await press('Add an entry')
-    expect(address()).toBe('/')
+    expect(address()).toBe('/add')
   })
 })

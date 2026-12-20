@@ -7,13 +7,12 @@ The values are in `src/web/styles/tokens.css`. This file explains how to use the
 
 - **A peak is always spending.** Income and refunded entries leave the line flat.
 - **Peak height uses a square root**, so small purchases stay visible next to rent. A peak shows which amount is larger, not by how much, so the exact amount is always written nearby.
-- **Orange is the selected line**: the day of the entry on Add, and the chosen month on Overview.
+- **Orange is the selected line**: the chosen month on Home.
 
 | Screen | How the pulse is used |
 |---|---|
-| Add | This month as one line. The day of the entry rises while the amount is typed. Under it, the month's total spent, with the new total in orange while an amount is typed. Its size depends only on the screen, never on the categories. Hidden when the screen is too short |
 | History | The line runs down the list and breaks between months. Each entry is a peak, filled with its category color |
-| Overview | One line per month, each in its own row of the same height. Peaks never reach the month above. Touching a row reads a day |
+| Home | One line per month, each in its own row of the same height. Peaks never reach the month above. Touching a row reads a day |
 
 ## Color
 
@@ -32,5 +31,7 @@ The values are in `src/web/styles/tokens.css`. This file explains how to use the
 
 - Sections are separated by a thin line, not put in cards.
 - Corners are nearly square.
-- The tab bar and type switch are words. The chosen one is bold.
+- The tab bar and type switch are words. The chosen one is bold. The one exception is Add: a filled square with a +, in the middle of the tab bar.
+- Add and Edit fill the screen without the tab bar. Every field is on one scrolling screen, and Save stays above the keyboard.
+- On Add, the month's total spent sits under the amount, with the new total in orange while an amount is typed.
 - Choosing something never moves the buttons around it.

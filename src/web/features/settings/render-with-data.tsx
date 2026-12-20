@@ -32,7 +32,7 @@ export async function renderSettings(entries: Entry[] = [], settings: Partial<Se
     <TestApp storage={storage} paths={['/settings']}>
       <Routes>
         <Route path="/settings" element={<SettingsScreen />} />
-        <Route path="/overview" element="The overview" />
+        <Route path="/" element="Home" />
       </Routes>
     </TestApp>,
   )

@@ -1,9 +1,7 @@
-import type { KeyboardEvent } from 'react'
 import type { EntryInput } from '../../../core/services/entries'
 import { useToday } from '../../hooks'
 import { Field, TextInput } from '../../ui'
 import { CurrencyField } from './CurrencyField'
-import { EntrySummary } from './EntrySummary'
 import { withCurrency, type EntryForm, type UpdateForm } from './form'
 import { MerchantFields } from './MerchantFields'
 import { PaymentMethodField } from './PaymentMethodField'
@@ -19,8 +17,7 @@ export function DetailsFields({ form, initial, onChange, errors }: DetailsFields
   const today = useToday()
 
   return (
-    <div className="flex flex-col gap-5" onKeyDown={closeKeyboard}>
-      <EntrySummary form={form} />
+    <div className="flex flex-col gap-5">
       <MerchantFields form={form} onChange={onChange} />
       <PaymentMethodField
         value={form.paymentMethodId}
@@ -59,9 +56,4 @@ export function DetailsFields({ form, initial, onChange, errors }: DetailsFields
       />
     </div>
   )
-}
-
-/** The keyboard's "done" key sends Enter, which does not close the keyboard by itself. */
-function closeKeyboard(event: KeyboardEvent) {
-  if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.target.blur()
 }

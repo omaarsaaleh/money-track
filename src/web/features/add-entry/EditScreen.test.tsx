@@ -9,6 +9,8 @@ afterEach(cleanup)
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const tap = (name: string | RegExp) => fireEvent.click(button(name))
+const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
+const fill = (label: string, value: string) => fireEvent.change(input(label), { target: { value } })
 
 const full = entry({
   categoryId: 'old',
@@ -25,9 +27,7 @@ const full = entry({
 test('saving without changes keeps every field, also hidden ones', async () => {
   const { saved } = await openScreen(['/', '/history', '/history/one'], [full])
   expect(button('Old habit').getAttribute('aria-pressed')).toBe('true')
-  tap(/^Details/)
   expect(button('Cheque').getAttribute('aria-pressed')).toBe('true')
-  tap('Done')
   tap('Save changes')
   await waitFor(() => expect(saved()[0]?.updatedAt).not.toBe(full.updatedAt))
   expect(saved()).toEqual([{ ...full, updatedAt: saved()[0]?.updatedAt }])
@@ -35,7 +35,7 @@ test('saving without changes keeps every field, also hidden ones', async () => {
 
 test('saves a new amount and goes back', async () => {
   const { saved } = await openScreen(['/history', '/history/one'], [entry()])
-  tap('Delete last digit')
+  fill('Amount', '18')
   tap('Save changes')
   expect(await screen.findByText('History screen')).toBeTruthy()
   expect(screen.getByRole('status').textContent).toBe('Changes saved')
@@ -52,11 +52,11 @@ test('Back goes straight back without changes, also when opened from a link', as
 
 test('Back asks before it discards changes', async () => {
   const { saved } = await openScreen(['/history', '/history/one'], [entry()])
-  tap('Delete last digit')
+  fill('Amount', '18')
   tap('Back')
   expect(screen.queryByText('History screen')).toBeNull()
   tap('Keep editing')
-  expect(screen.getByText('Amount').parentElement?.textContent).toBe('Amount 18 EGP')
+  expect(input('Amount').value).toBe('18')
   tap('Back')
   tap('Discard changes')
   expect(await screen.findByText('History screen')).toBeTruthy()
@@ -67,10 +67,8 @@ const lunch = entry({ id: 'lunch', merchant: 'Subway', categoryId: 'food', via: 
 
 test('a new merchant never fills in the empty fields of a saved entry', async () => {
   const { saved } = await openScreen(['/history', '/history/one'], [entry(), lunch])
-  tap(/^Details/)
   tap('Subway')
-  expect(screen.getByLabelText<HTMLInputElement>('Via').value).toBe('')
-  tap('Done')
+  expect(input('Via').value).toBe('')
   expect(button('Food').getAttribute('aria-pressed')).toBe('false')
   tap('Save changes')
   await screen.findByText('History screen')
@@ -83,15 +81,14 @@ test('a new merchant never fills in the empty fields of a saved entry', async ()
 test('a category cleared from a saved entry stays cleared when the merchant changes', async () => {
   await openScreen(['/history/one'], [entry({ categoryId: 'fun', merchant: 'Cafe' }), lunch])
   tap('Fun')
-  tap(/^Details/)
-  fireEvent.change(screen.getByLabelText('Merchant'), { target: { value: 'Subway' } })
+  fill('Merchant', 'Subway')
   expect(button('Food').getAttribute('aria-pressed')).toBe('false')
 })
 
 test('asks to check the cost after changing only the amount, and still saves', async () => {
   const { saved } = await openScreen(['/history', '/history/one'], [full])
-  for (let i = 0; i < 3; i++) tap('Delete last digit')
-  expect(button(/^Check the cost in EGP/)).toBeTruthy()
+  fill('Paid in USD', '20')
+  expect(screen.getByText('Check the cost in EGP')).toBeTruthy()
   tap('Save changes')
   await screen.findByText('History screen')
   expect(saved()[0]).toMatchObject({ amount: 2000, amountInMain: 98000 })
@@ -99,10 +96,9 @@ test('asks to check the cost after changing only the amount, and still saves', a
 
 test('the hint goes away once the cost is changed', async () => {
   await openScreen(['/history/one'], [full])
-  tap('Delete last digit')
-  tap(/^Check the cost in EGP/)
-  tap('Delete last digit')
-  expect(button(/^Cost in EGP/)).toBeTruthy()
+  fill('Paid in USD', '20')
+  fill('Cost in EGP', '975')
+  expect(screen.queryByText('Check the cost in EGP')).toBeNull()
 })
 
 test('a hidden category can be cleared and picked again', async () => {

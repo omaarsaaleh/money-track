@@ -24,10 +24,10 @@ export function App({ services }: { services: ReturnType<typeof createServices> 
             <ToastProvider>
               <ScrollToTop />
               <Routes>
-                <Route path="/" element={<AddScreen />} />
+                <Route path="/" element={<OverviewScreen />} />
+                <Route path="/add" element={<AddScreen />} />
                 <Route path="/history" element={<HistoryScreen />} />
                 <Route path="/history/:id" element={<EditScreen />} />
-                <Route path="/overview" element={<OverviewScreen />} />
                 <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

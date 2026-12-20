@@ -59,7 +59,7 @@ There are two exceptions to rule 5. The app shell in `web/app` creates the Dexie
 2. The hook calls `addEntry` in `services`.
 3. `addEntry` checks the amount and adds the ID, default date and timestamps.
 4. Storage saves the entry.
-5. Hooks that read entries update, so History and Overview refresh.
+5. Hooks that read entries update, so History and Home refresh.
 
 ## The entry record
 
@@ -103,7 +103,7 @@ Sync goes behind the contract in `repository.ts`. IDs, timestamps and `deletedAt
 ## Screens and updates
 
 - **All data is loaded once** by `DataProvider` and kept current by live queries. Screens read it through hooks and do not wait.
-- **Filters live in the address**, so Back works and Overview can link to a filtered History.
+- **Filters live in the address**, so Back works and Home can link to a filtered History.
 - **Screens are not loaded on demand.** An app update removes the old files, so a page that was already open could no longer load them.
 - **Updates install in the background** and apply the next time the app is opened. The app never reloads by itself.
 
