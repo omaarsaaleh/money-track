@@ -44,10 +44,12 @@ export async function openScreen(paths: string[], initial: Entry[] = []) {
 
   render(
     <TestApp storage={storage} paths={paths}>
-      <Link to="/">Add tab</Link>
+      <Link to="/">Home tab</Link>
+      <Link to="/add">Add entry</Link>
       <Link to="/history">History tab</Link>
       <Routes>
-        <Route path="/" element={<AddScreen />} />
+        <Route path="/" element="Home screen" />
+        <Route path="/add" element={<AddScreen />} />
         <Route path="/history" element="History screen" />
         <Route path="/history/:id" element={<EditScreen />} />
       </Routes>

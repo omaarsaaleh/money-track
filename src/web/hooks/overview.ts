@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import type { Entry } from '../../core/domain/entry'
 import { filterEntries, type EntryFilters } from '../../core/domain/filters'
 import {
-  daysBetween,
   isInPeriod,
   periodContaining,
   previousPeriod,
@@ -59,29 +58,21 @@ export function useMonthSeries(
 }
 
 /**
- * Spending per day in the month of `date`, and where `date` is in it. `exceptId` leaves out the
- * entry that is being edited, and `adding` is the spending typed in its place.
+ * The month of `date`, and its total spent before and after the typed amount. `exceptId` leaves
+ * out the entry that is being edited, and `adding` is the spending typed in its place.
  */
 export function useMonthAround(date: string, exceptId?: string, adding = 0) {
   const { entries, settings } = useData()
   const startDay = settings.monthStartDay
-  const month = useMemo(() => {
+  const { period, inMonth } = useMemo(() => {
     const period = periodContaining(date, startDay)
-    const inMonth = entries.filter((entry) => isInPeriod(entry.date, period))
-    const others = inMonth.filter(({ id }) => id !== exceptId)
-    return {
-      period,
-      inMonth,
-      days: dailySpending(others, period),
-      day: daysBetween(period.start, date),
-    }
-  }, [entries, startDay, date, exceptId])
-  const { inMonth, ...rest } = month
+    return { period, inMonth: entries.filter((entry) => isInPeriod(entry.date, period)) }
+  }, [entries, startDay, date])
   const spent = useMemo(
     () => spendingChange(inMonth, exceptId, adding),
     [inMonth, exceptId, adding],
   )
-  return { ...rest, spent }
+  return { period, spent }
 }
 
 /** The current and the previous month, following the chosen start day. */

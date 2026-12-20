@@ -23,10 +23,17 @@ export {
   useSettingsActions,
   type CategoryView,
 } from './settings'
+export { useLeave } from './navigation'
 export { useToday } from './today'
 export { addDays, isValidDate } from '../../core/domain/month'
 export { peakHeight } from '../../core/domain/pulse'
-export { amountToInput, decimalsFor, formatAmount, parseAmount } from '../../core/domain/money'
+export {
+  amountToInput,
+  cleanAmountText,
+  decimalsFor,
+  formatAmount,
+  parseAmount,
+} from '../../core/domain/money'
 export { InvalidBackupError } from '../../core/services/backup'
 export { InvalidEntryError } from '../../core/services/entries'
 export { InvalidSettingError } from '../../core/services/settings'

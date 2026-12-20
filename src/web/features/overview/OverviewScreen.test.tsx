@@ -203,5 +203,5 @@ test('welcomes a first run instead of showing empty charts', async () => {
   expect(screen.queryByText('Month by month')).toBeNull()
   expect(button('Settings')).toBeTruthy()
   await press('Add an entry')
-  expect(address().pathname).toBe('/')
+  expect(address().pathname).toBe('/add')
 })

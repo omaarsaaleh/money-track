@@ -25,9 +25,6 @@ export type EntryForm = {
 /** `isChosen` is false while the category may still be filled in from the merchant. */
 type CategoryChoice = { id: string; isChosen: boolean }
 
-/** Which of the two amounts the number pad types into. */
-export type MoneyField = 'amount' | 'cost'
-
 export type UpdateForm = (change: (form: EntryForm) => EntryForm) => void
 
 const NO_CATEGORY: CategoryChoice = { id: '', isChosen: false }
@@ -154,9 +151,9 @@ function readAmount(text: string, currency: string): number {
   return parseAmount(text, currency) ?? 0
 }
 
-/** Adds thousands separators to typed text and keeps the rest as typed: "1250." is "1,250." */
-export function showTyped(text: string): string {
-  if (text === '') return '0'
-  const [whole = '', ...fraction] = text.split('.')
-  return [whole.replace(/\B(?=(\d{3})+$)/g, ','), ...fraction].join('.')
+/** The typed spending in the main currency. 0 for income, and for text that is not an amount. */
+export function typedSpending(form: EntryForm, mainCurrency: string): number {
+  if (form.type === 'income') return 0
+  const text = form.currency === undefined ? form.amount : form.cost
+  return parseAmount(text, mainCurrency) ?? 0
 }

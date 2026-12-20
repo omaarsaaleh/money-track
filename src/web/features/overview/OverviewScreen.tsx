@@ -25,7 +25,7 @@ export default function OverviewScreen() {
 
   return (
     <Screen
-      title="Overview"
+      title="Home"
       actions={
         <>
           {firstDate ? (
@@ -55,7 +55,7 @@ export default function OverviewScreen() {
         <EmptyState
           title="Nothing here yet"
           body="Add what you spend, and this screen shows how much and on what."
-          action={<Button onClick={() => navigate('/')}>Add an entry</Button>}
+          action={<Button onClick={() => navigate('/add')}>Add an entry</Button>}
         />
       )}
       <FilterSheet

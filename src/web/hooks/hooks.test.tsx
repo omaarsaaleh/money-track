@@ -92,11 +92,9 @@ describe('useMonthSeries', () => {
   })
 })
 
-it('finds a day in its month, without the entry being edited', async () => {
-  const entries = [spending('a', '2026-12-02', 100), spending('b', '2026-12-02', 40)]
-  const { current } = await render(() => useMonthAround('2026-12-02', 'a'), { entries })
-  expect(current.day).toBe(1)
-  expect(current.days[1]).toBe(40)
+it('finds the month of a day', async () => {
+  const { current } = await render(() => useMonthAround('2026-12-02'), {})
+  expect(current.period).toMatchObject({ start: '2026-12-01' })
 })
 
 it('totals the month, with the typed amount in place of the edited entry', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amountToInput, formatAmount, isKnownCurrency, parseAmount } from './money'
+import { amountToInput, cleanAmountText, formatAmount, isKnownCurrency, parseAmount } from './money'
 
 describe('parseAmount', () => {
   it.each([
@@ -60,4 +60,32 @@ it('knows real currency codes', () => {
   expect(isKnownCurrency('EGP')).toBe(true)
   expect(isKnownCurrency('egp')).toBe(false)
   expect(isKnownCurrency('ABC')).toBe(false)
+})
+
+describe('cleanAmountText', () => {
+  it.each([
+    ['125.5', 2, '125.5'],
+    ['12a5', 2, '125'],
+    ['0007', 2, '7'],
+    ['.5', 2, '0.5'],
+    ['1.', 2, '1.'],
+    ['1.2.3', 2, '1.23'],
+    ['1.999', 2, '1.99'],
+    ['1.2345', 3, '1.234'],
+    ['1500.5', 0, '1500'],
+    ['12,5', 2, '12.5'],
+    ['1,', 2, '1.'],
+    ['1,250', 2, '1250'],
+    ['1,250,000.75', 2, '1250000.75'],
+    ['1234567890123456', 2, '123456789012'],
+  ])('turns "%s" with %i decimals into "%s"', (text, decimals, expected) => {
+    expect(cleanAmountText(text, decimals)).toBe(expected)
+  })
+
+  it('always gives text that parseAmount reads, or nothing', () => {
+    for (const text of ['12,5', '1,250', '00.5', '9.999', 'x']) {
+      const cleaned = cleanAmountText(text, 2)
+      expect(cleaned === '' || parseAmount(cleaned, 'EGP') !== null).toBe(true)
+    }
+  })
 })

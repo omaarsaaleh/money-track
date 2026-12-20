@@ -63,11 +63,12 @@ Examples:
 ### Version 1
 
 **Add**
-- The app opens ready to add an entry.
-- Only the amount has to be typed. Category is one tap, and other optional fields sit under "More details".
+- The + in the middle of the tab bar opens Add, with the phone's number keyboard ready for the amount.
+- Only the amount has to be typed. Category is one tap. Every other field is on the same screen, below it.
 - Merchant and Via suggest names used before.
 - Picking a known merchant can fill in its last category and Via. Both stay editable.
-- Under the pulse, the month's total spent. While an amount is typed, it shows the total before and after, such as "1,250 → 1,400".
+- Under the amount, the month's total spent. While an amount is typed, it shows the total before and after, such as "1,250 → 1,400".
+- Saving goes back to Home and offers Undo. Closing keeps what was typed for next time.
 
 **History**
 - Entries are grouped by day, and each month starts with its name and total spent.
@@ -77,7 +78,8 @@ Examples:
 - **Search:** covers merchant, via and notes.
 - **Filters:** category, date, merchant, via and payment method.
 
-**Overview**
+**Home**
+- The app opens on Home, the month's overview.
 - Total spent this month leads. Income and what's left are secondary.
 - Comparison with the previous month. The current month is compared up to the same day.
 - Charts for spending per day, income and spending per month, and totals by category. Charts follow the active filters.

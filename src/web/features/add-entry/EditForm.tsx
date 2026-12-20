@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router'
 import type { Entry } from '../../../core/domain/entry'
-import { useEntryActions, useSettings } from '../../hooks'
+import { useEntryActions, useLeave, useSettings } from '../../hooks'
 import { IconButton, useToast } from '../../ui'
 import { DiscardSheet } from './DiscardSheet'
 import { EntryForm } from './EntryForm'
@@ -12,17 +11,10 @@ export function EditForm({ entry }: { entry: Entry }) {
   const { mainCurrency } = useSettings()
   const { updateEntry } = useEntryActions()
   const toast = useToast()
-  const navigate = useNavigate()
-  const isFirstPage = useLocation().key === 'default'
+  const leave = useLeave('/history')
   const [initial] = useState(() => formFrom(entry, mainCurrency))
   const [form, setForm] = useState(initial)
   const [isAsking, setIsAsking] = useState(false)
-
-  function leave() {
-    // Opened straight from a link: there is nothing in the app to go back to.
-    if (isFirstPage) void navigate('/history', { replace: true })
-    else void navigate(-1)
-  }
 
   return (
     <>

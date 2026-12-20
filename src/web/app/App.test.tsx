@@ -17,17 +17,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('opens on Add and moves between every screen', async () => {
+it('opens on Home and moves between every screen', async () => {
   const user = userEvent.setup()
   render(<App services={createServices(createMemoryStorage([anEntry({ merchant: 'Subway' })]))} />)
-  expect(await screen.findByRole('heading', { level: 1, name: 'Add entry' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeTruthy()
+  const tabBar = () => screen.queryByRole('navigation', { name: 'Main' })
 
-  await user.click(screen.getByRole('link', { name: 'History' }))
+  await user.click(screen.getByRole('link', { name: 'Add entry' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Add entry' })).toBeTruthy()
+  expect(tabBar()).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+
+  await user.click(await screen.findByRole('link', { name: 'History' }))
   await user.click(await screen.findByRole('button', { name: /Subway/ }))
   await user.click(await screen.findByRole('button', { name: 'Edit' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Edit entry' })).toBeTruthy()
+  expect(tabBar()).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
 
-  await user.click(screen.getByRole('link', { name: 'Overview' }))
+  await user.click(await screen.findByRole('link', { name: 'Home' }))
   await user.click(await screen.findByRole('button', { name: 'Settings' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy()
 })
@@ -39,7 +47,7 @@ it('starts each screen at the top', async () => {
   render(<App services={createServices(createMemoryStorage())} />)
   await screen.findByRole('heading', { level: 1 })
   scrollTo.mockClear()
-  await user.click(screen.getByRole('link', { name: 'Overview' }))
+  await user.click(screen.getByRole('link', { name: 'History' }))
   expect(scrollTo).toHaveBeenCalledWith(0, 0)
 })
 

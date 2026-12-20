@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import AddScreen from '../features/add-entry/AddScreen'
 import EditScreen from '../features/add-entry/EditScreen'
 import HistoryScreen from '../features/history/HistoryScreen'
@@ -24,18 +24,29 @@ export function App({ services }: { services: ReturnType<typeof createServices> 
             <ToastProvider>
               <ScrollToTop />
               <Routes>
-                <Route path="/" element={<AddScreen />} />
-                <Route path="/history" element={<HistoryScreen />} />
+                <Route element={<WithTabs />}>
+                  <Route path="/" element={<OverviewScreen />} />
+                  <Route path="/history" element={<HistoryScreen />} />
+                  <Route path="/settings" element={<SettingsScreen />} />
+                </Route>
+                {/* Adding and editing fill the screen. */}
+                <Route path="/add" element={<AddScreen />} />
                 <Route path="/history/:id" element={<EditScreen />} />
-                <Route path="/overview" element={<OverviewScreen />} />
-                <Route path="/settings" element={<SettingsScreen />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
-              <TabBar />
             </ToastProvider>
           </HashRouter>
         </DataProvider>
       </ServicesProvider>
     </ErrorBoundary>
+  )
+}
+
+function WithTabs() {
+  return (
+    <>
+      <Outlet />
+      <TabBar />
+    </>
   )
 }
