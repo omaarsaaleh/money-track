@@ -6,7 +6,7 @@ import { withCurrency, type EntryForm, type UpdateForm } from './form'
 import { MerchantFields } from './MerchantFields'
 import { PaymentMethodField } from './PaymentMethodField'
 
-export type DetailsFieldsProps = {
+type DetailsFieldsProps = {
   form: EntryForm
   initial: EntryForm
   onChange: UpdateForm

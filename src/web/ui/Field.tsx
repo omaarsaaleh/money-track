@@ -10,12 +10,14 @@ type ControlProps = {
 
 type FieldProps = {
   label: string
+  /** Read by screen readers only, when the control speaks for itself. */
+  hideLabel?: boolean | undefined
   hint?: string | undefined
   error?: string | undefined
   children: (props: ControlProps) => ReactNode
 }
 
-export function Field({ label, hint, error, children }: FieldProps) {
+export function Field({ label, hideLabel, hint, error, children }: FieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
@@ -23,7 +25,10 @@ export function Field({ label, hint, error, children }: FieldProps) {
 
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1.5 block text-label font-medium">
+      <label
+        htmlFor={id}
+        className={hideLabel ? 'sr-only' : 'mb-1.5 block truncate text-label font-medium'}
+      >
         {label}
       </label>
       {children({

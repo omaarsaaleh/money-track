@@ -1,7 +1,7 @@
-import { useId } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { cleanAmountText } from '../../hooks'
+import { currencySizes, Field, numberSize } from '../../ui'
 import { cx } from '../../ui/cx'
-import { cleanAmount, decimalsOf, type EntryForm, type UpdateForm } from './form'
+import { decimalsOf, type EntryForm, type UpdateForm } from './form'
 
 type AmountFieldProps = {
   form: EntryForm
@@ -18,19 +18,22 @@ type AmountFieldProps = {
 export function AmountField(props: AmountFieldProps) {
   const { form, mainCurrency, isCostOutdated, errors, autoFocus, onChange } = props
   const isIncome = form.type === 'income'
+  const amount = {
+    value: form.amount,
+    error: errors.amount,
+    autoFocus,
+    onChange: (text: string) => onChange((current) => ({ ...current, amount: text })),
+  }
 
   if (form.currency === undefined) {
     return (
       <MoneyInput
+        {...amount}
         label="Amount"
         hideLabel
         size="hero"
-        value={form.amount}
         currency={mainCurrency}
         tone={isIncome ? 'income' : 'neutral'}
-        error={errors.amount}
-        autoFocus={autoFocus}
-        onChange={(amount) => onChange((current) => ({ ...current, amount }))}
       />
     )
   }
@@ -38,13 +41,10 @@ export function AmountField(props: AmountFieldProps) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <MoneyInput
+        {...amount}
         label={`${isIncome ? 'Received' : 'Paid'} in ${form.currency || 'another currency'}`}
         size="title"
-        value={form.amount}
         currency={form.currency}
-        error={errors.amount}
-        autoFocus={autoFocus}
-        onChange={(amount) => onChange((current) => ({ ...current, amount }))}
       />
       <MoneyInput
         label={`${isIncome ? 'Value' : 'Cost'} in ${mainCurrency}`}
@@ -74,67 +74,41 @@ type MoneyInputProps = {
   onChange: (value: string) => void
 }
 
-const sizes = {
-  hero: 'text-hero font-light tracking-tighter',
-  title: 'text-title font-medium',
-}
-
+/** Uses the type scale of `Amount`, so a long amount gets smaller instead of running off. */
 function MoneyInput(props: MoneyInputProps) {
   const { label, hideLabel, hint, size, value, currency, tone, error, autoFocus, onChange } = props
-  const id = useId()
   const decimals = decimalsOf(currency)
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
 
   return (
-    <div className="min-w-0">
-      <label
-        htmlFor={id}
-        className={hideLabel ? 'sr-only' : 'mb-1 block truncate text-caption text-muted'}
-      >
-        {label}
-      </label>
-      <div
-        className={cx(
-          'flex items-baseline gap-2 border-b transition-colors duration-150',
-          error ? 'border-danger' : 'border-line focus-within:border-ink',
-        )}
-      >
-        <input
-          id={id}
-          value={value}
-          onChange={({ target }) => onChange(cleanAmount(target.value, decimals))}
-          inputMode={decimals === 0 ? 'numeric' : 'decimal'}
-          enterKeyHint="done"
-          autoComplete="off"
-          placeholder="0"
-          // The screen opens to type the amount, so the keyboard comes up with it.
-          autoFocus={autoFocus}
-          aria-describedby={describedBy || undefined}
-          aria-invalid={error ? true : undefined}
+    <Field label={label} hideLabel={hideLabel} hint={hint} error={error}>
+      {(control) => (
+        <div
           className={cx(
-            'min-w-0 flex-1 bg-transparent py-1 tabular-nums caret-pulse outline-none placeholder:text-muted',
-            sizes[size],
-            tone === 'income' ? 'text-income' : 'text-ink',
+            'flex items-baseline gap-2 border-b transition-colors duration-150',
+            error ? 'border-danger' : 'border-line focus-within:border-ink',
           )}
-        />
-        <span
-          aria-hidden="true"
-          className={cx('shrink-0 text-muted', size === 'hero' ? 'text-body' : 'text-label')}
         >
-          {currency}
-        </span>
-      </div>
-      {hint && !error ? (
-        <p id={`${id}-hint`} className="mt-1.5 text-caption font-semibold">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="mt-1.5 flex gap-1.5 text-caption text-danger">
-          <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-          <span className="min-w-0 wrap-break-word">{error}</span>
-        </p>
-      ) : null}
-    </div>
+          <input
+            {...control}
+            value={value}
+            onChange={({ target }) => onChange(cleanAmountText(target.value, decimals))}
+            inputMode={decimals === 0 ? 'numeric' : 'decimal'}
+            enterKeyHint="done"
+            autoComplete="off"
+            placeholder="0"
+            // The screen opens to type the amount, so the keyboard comes up with it.
+            autoFocus={autoFocus}
+            className={cx(
+              'min-w-0 flex-1 bg-transparent py-1 tabular-nums caret-pulse outline-none placeholder:text-muted',
+              numberSize(size, value.length),
+              tone === 'income' ? 'text-income' : 'text-ink',
+            )}
+          />
+          <span aria-hidden="true" className={cx('shrink-0 text-muted', currencySizes[size])}>
+            {currency}
+          </span>
+        </div>
+      )}
+    </Field>
   )
 }

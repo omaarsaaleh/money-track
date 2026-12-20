@@ -151,18 +151,9 @@ function readAmount(text: string, currency: string): number {
   return parseAmount(text, currency) ?? 0
 }
 
-const MAX_WHOLE_DIGITS = 12
-
-/**
- * Keeps typed text a valid amount: digits and one decimal point, with no more decimals than
- * the currency has. A comma counts as the decimal point, as some keyboards type one.
- */
-export function cleanAmount(text: string, decimals: number): string {
-  const [whole = '', ...rest] = text
-    .replace(/,/g, '.')
-    .replace(/[^\d.]/g, '')
-    .split('.')
-  const digits = whole.replace(/^0+(?=\d)/, '').slice(0, MAX_WHOLE_DIGITS)
-  if (rest.length === 0 || decimals === 0) return digits
-  return `${digits || '0'}.${rest.join('').slice(0, decimals)}`
+/** The typed spending in the main currency. 0 for income, and for text that is not an amount. */
+export function typedSpending(form: EntryForm, mainCurrency: string): number {
+  if (form.type === 'income') return 0
+  const text = form.currency === undefined ? form.amount : form.cost
+  return parseAmount(text, mainCurrency) ?? 0
 }

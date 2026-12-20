@@ -1,13 +1,6 @@
 import { useMemo } from 'react'
-import {
-  formatAmount,
-  formatMonth,
-  parseAmount,
-  useMonthAround,
-  useSettings,
-  useToday,
-} from '../../hooks'
-import type { EntryForm } from './form'
+import { formatAmount, formatMonth, useMonthAround, useSettings, useToday } from '../../hooks'
+import { typedSpending, type EntryForm } from './form'
 
 type MonthTotalProps = {
   form: EntryForm
@@ -47,11 +40,4 @@ export function MonthTotal({ form, date, exceptId }: MonthTotalProps) {
       {mainCurrency} spent
     </p>
   )
-}
-
-/** In the main currency. 0 for income, and for text that is not an amount yet. */
-function typedSpending({ type, amount, cost, currency }: EntryForm, mainCurrency: string): number {
-  if (type === 'income') return 0
-  const text = currency === undefined ? amount : cost
-  return parseAmount(text.replace(/\.$/, ''), mainCurrency) ?? 0
 }

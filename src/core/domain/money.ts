@@ -32,6 +32,23 @@ export function parseAmount(text: string, currency: string): number | null {
   return isValidAmount(amount) ? amount : null
 }
 
+const MAX_WHOLE_DIGITS = 12
+
+/**
+ * Keeps typed or pasted text a valid amount to read with `parseAmount`: digits and one decimal
+ * point, with no more than `decimals` decimals. Commas are thousands separators when they
+ * are written that way ("1,250" or "1,250.5"). Otherwise a comma is the decimal point, as some
+ * keyboards type one.
+ */
+export function cleanAmountText(text: string, decimals: number): string {
+  const kept = text.replace(/[^\d.,]/g, '')
+  const isGrouped = kept.includes('.') || /^\d{1,3}(,\d{3})+$/.test(kept)
+  const [whole = '', ...rest] = kept.replaceAll(',', isGrouped ? '' : '.').split('.')
+  const digits = whole.replace(/^0+(?=\d)/, '').slice(0, MAX_WHOLE_DIGITS)
+  if (rest.length === 0 || decimals === 0) return digits
+  return `${digits || '0'}.${rest.join('').slice(0, decimals)}`
+}
+
 /** In the smallest unit. Saving and importing share this rule, so a backup always fits back in. */
 export function isValidAmount(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) > 0

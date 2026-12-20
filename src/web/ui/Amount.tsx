@@ -19,7 +19,7 @@ const tones: Record<Tone, string> = {
   muted: 'text-muted',
 }
 
-const currencySizes: Record<Size, string> = {
+export const currencySizes: Record<Size, string> = {
   hero: 'text-body font-normal',
   title: 'text-label font-normal',
   row: 'text-caption font-normal',
@@ -29,7 +29,7 @@ const currencySizes: Record<Size, string> = {
  * Hero amounts up to 999,999.99 share one size, so months look the same. Longer ones step down to
  * fit on a 320px screen.
  */
-function numberSize(size: Size, length: number): string {
+export function numberSize(size: Size, length: number): string {
   if (size === 'row') return 'text-body font-medium'
   if (size === 'title') return 'text-title font-medium'
   if (length <= 10) return 'text-hero font-light tracking-tighter'

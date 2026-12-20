@@ -1,7 +1,6 @@
 import { X } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router'
 import type { Entry } from '../../../core/domain/entry'
-import { formatAmount, useEntryActions } from '../../hooks'
+import { formatAmount, useEntryActions, useLeave } from '../../hooks'
 import { IconButton, useToast } from '../../ui'
 import { clearDraft, updateDraft, useDraft } from './draft'
 import { EntryForm } from './EntryForm'
@@ -12,14 +11,7 @@ export default function AddScreen() {
   const { addEntry, deleteEntry } = useEntryActions()
   const draft = useDraft()
   const toast = useToast()
-  const navigate = useNavigate()
-  const isFirstPage = useLocation().key === 'default'
-
-  function leave() {
-    // Opened straight from a link or the home screen: there is nothing in the app to go back to.
-    if (isFirstPage) void navigate('/', { replace: true })
-    else void navigate(-1)
-  }
+  const leave = useLeave('/')
 
   async function undo(entry: Entry) {
     try {

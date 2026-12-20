@@ -12,10 +12,7 @@ type CategoryChipsProps = {
   onToggle: UpdateForm
 }
 
-/**
- * One row that scrolls sideways, so the screen stays the same however many there are. Its right
- * edge fades out to show that there can be more.
- */
+/** One row that scrolls sideways. Its right edge fades out to show that there can be more. */
 export function CategoryChips({ type, selectedId, initialId, onToggle }: CategoryChipsProps) {
   const selectedRef = useRef<HTMLButtonElement>(null)
   const visible = useCategories(type)
@@ -33,7 +30,7 @@ export function CategoryChips({ type, selectedId, initialId, onToggle }: Categor
     <div
       role="group"
       aria-label="Category"
-      className="-mx-4 flex shrink-0 scroll-px-12 scrollbar-none gap-x-5 overflow-x-auto overscroll-x-contain pr-12 pl-4 mask-r-from-[calc(100%-3rem)]"
+      className="-mx-4 flex scroll-px-12 scrollbar-none gap-x-5 overflow-x-auto overscroll-x-contain pr-12 pl-4 mask-r-from-[calc(100%-3rem)]"
     >
       {categories.map(({ id, name, color }) => {
         const isSelected = id === selectedId

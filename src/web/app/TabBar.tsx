@@ -1,8 +1,5 @@
 import { Plus } from 'lucide-react'
-import { Link, NavLink, useLocation } from 'react-router'
-
-/** Adding and editing fill the screen, so they have no tab bar. */
-const WITHOUT_TABS = /^\/(add|history\/.+)$/
+import { Link, NavLink } from 'react-router'
 
 const tabStyles = ({ isActive }: { isActive: boolean }) =>
   `flex h-14 touch-manipulation items-center justify-center text-label ${
@@ -10,9 +7,6 @@ const tabStyles = ({ isActive }: { isActive: boolean }) =>
   }`
 
 export function TabBar() {
-  const { pathname } = useLocation()
-  if (WITHOUT_TABS.test(pathname)) return null
-
   return (
     <nav
       aria-label="Main"

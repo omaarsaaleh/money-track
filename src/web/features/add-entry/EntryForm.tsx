@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { EntryInput } from '../../../core/services/entries'
 import { InvalidEntryError, isValidDate, useSettings, useToday } from '../../hooks'
-import { Button, ErrorText, SegmentedControl, useKeyboardInset } from '../../ui'
+import { BottomBar, Button, ErrorText, SegmentedControl } from '../../ui'
 import { AmountField } from './AmountField'
 import { CategoryChips } from './CategoryChips'
 import { DetailsFields } from './DetailsFields'
@@ -52,7 +52,6 @@ export function EntryForm({
 }: EntryFormProps) {
   const { mainCurrency } = useSettings()
   const today = useToday()
-  const keyboardInset = useKeyboardInset()
   const [error, setError] = useState<FormError>()
   const isSaving = useRef(false)
   const errors = error ? { [error.field]: error.message } : {}
@@ -127,15 +126,12 @@ export function EntryForm({
       <div className="mt-3 flex-1 border-t border-line pt-5 pb-6">
         <DetailsFields form={form} initial={initial} onChange={update} errors={errors} />
       </div>
-      <div
-        className="sticky -mx-4 flex flex-col gap-2 border-t border-line bg-page px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+--spacing(3))]"
-        style={{ bottom: keyboardInset }}
-      >
+      <BottomBar>
         {error && !FIELD_ERRORS.has(error.field) ? <ErrorText>{error.message}</ErrorText> : null}
         <Button full disabled={form.amount === ''} onClick={() => void save()}>
           {saveLabel}
         </Button>
-      </div>
+      </BottomBar>
     </main>
   )
 }
